@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Barang;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class NeracaAwalRequest extends FormRequest
 {
@@ -14,6 +16,35 @@ class NeracaAwalRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    public function calculatedTotalPersediaan(): float
+    {
+        $userId = auth()->id();
+        $barangIds = $this->input('barang_ids', []);
+
+        if (! $userId || ! is_array($barangIds) || $barangIds === []) {
+            return 0.0;
+        }
+
+        $numericBarangIds = array_values(array_unique(array_filter(
+            $barangIds,
+            static fn (mixed $id): bool => is_numeric($id)
+        )));
+
+        if ($numericBarangIds === []) {
+            return 0.0;
+        }
+
+        $userRole = auth()->user()?->role;
+        $barangList = Barang::whereIn('id', $numericBarangIds)
+            ->where('user_id', $userId)
+            ->with('kartuGudang')
+            ->get();
+
+        return (float) $barangList->sum(function (Barang $b) use ($userRole): float {
+            return $b->nilaiPersediaan($userRole);
+        });
     }
 
     /**
@@ -90,13 +121,37 @@ class NeracaAwalRequest extends FormRequest
                 Rule::exists('barang', 'id')->where(fn ($q) => $q->where('user_id', auth()->id())),
             ],
 
-            // Persediaan
-            'total_persediaan' => ['required', 'numeric', 'min:0'],
+            // Persediaan (opsional dari client; selalu dihitung ulang di server)
+            'total_persediaan' => ['nullable', 'numeric', 'min:0'],
 
             // Aset Tetap
             'tanah_bangunan' => ['required', 'numeric', 'min:0'],
             'kendaraan' => ['required', 'numeric', 'min:0'],
             'meubel_peralatan' => ['required', 'numeric', 'min:0'],
+        ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->isNotEmpty() || ! $this->filled('total_persediaan')) {
+                    return;
+                }
+
+                $clientTotal = (float) $this->input('total_persediaan');
+                $serverTotal = $this->calculatedTotalPersediaan();
+
+                if (abs($clientTotal - $serverTotal) > 0.01) {
+                    $validator->errors()->add(
+                        'total_persediaan',
+                        'Nilai total persediaan tidak sesuai dengan perhitungan sistem.'
+                    );
+                }
+            },
         ];
     }
 

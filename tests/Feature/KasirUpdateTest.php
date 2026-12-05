@@ -7,6 +7,7 @@ use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\KartuGudang;
 use App\Models\KasirTransactionLog;
+use App\Models\PaketDiskon;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -141,14 +142,20 @@ it('shows edit button on kasir index and renders kasir edit page', function () {
 it('updates kasir transaction and recalculates kartu gudang stock and journal balances', function () {
     $ctx = setupKasirTestContext();
 
+    $paketDiskon = PaketDiskon::create([
+        'user_id' => $ctx['user']->id,
+        'nama_paket' => 'Diskon 5000',
+        'jenis_diskon' => 'nominal',
+        'nilai_diskon' => 5000,
+        'minimal_pembelian' => 0,
+        'is_active' => true,
+    ]);
+
     $response = $this->actingAs($ctx['user'])->put(route('keuangan.kasir.update', $ctx['log']->id), [
         'jenis_pembayaran_id' => $ctx['qris']->id,
         'id_barang_terjual' => [$ctx['barang']->id],
         'jumlah_barang_dijual' => [5],
-        'diskon_total' => 5000,
-        'grand_total' => 45000,
-        'uang_bayar' => 45000,
-        'uang_kembalian' => 0,
+        'paket_diskon_id' => $paketDiskon->id,
     ]);
 
     $response->assertRedirect(route('keuangan.kasir.index'))

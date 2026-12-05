@@ -71,21 +71,7 @@ class NeracaAwalController extends Controller
             $totalHutang = collect($validated['hutang'] ?? [])->sum('jumlah');
             $totalPiutang = collect($validated['piutang'] ?? [])->sum('jumlah');
 
-            $totalPersediaan = (float) ($validated['total_persediaan'] ?? 0);
-            if (! empty($validated['barang_ids'])) {
-                $userRole = Auth::user()?->role;
-                $barangList = Barang::whereIn('id', $validated['barang_ids'])
-                    ->where('user_id', $userId)
-                    ->with('kartuGudang')
-                    ->get();
-                $calculatedPersediaan = (float) $barangList->sum(function (Barang $b) use ($userRole) {
-                    return $b->nilaiPersediaan($userRole);
-                });
-
-                if ($totalPersediaan <= 0 && $calculatedPersediaan > 0) {
-                    $totalPersediaan = $calculatedPersediaan;
-                }
-            }
+            $totalPersediaan = $request->calculatedTotalPersediaan();
 
             $totalDebit = collect([
                 $validated['kas'],

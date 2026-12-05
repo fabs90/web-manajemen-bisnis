@@ -68,7 +68,11 @@ class KasirController extends Controller
                 throw new \Exception('Akun Kas Utama (1101) atau Pendapatan Penjualan (4101) tidak ditemukan.');
             }
 
-            if ($request->diskon_total > 0 && ! isset($accounts['4102'])) {
+            $totals = $request->calculatedTotals();
+            $grandTotal = $totals['grand_total'];
+            $diskonTotal = $totals['diskon_total'];
+
+            if ($diskonTotal > 0 && ! isset($accounts['4102'])) {
                 $accounts['4102'] = $this->ensurePotonganPenjualanAccount($userId);
             }
 
@@ -86,23 +90,23 @@ class KasirController extends Controller
                 'user_id' => $userId,
                 'journal_entry_id' => $entry->id,
                 'account_id' => $accounts['1101']->id,
-                'debit' => $request->grand_total,
+                'debit' => $grandTotal,
                 'credit' => 0,
             ]);
 
             // Potongan Penjualan (Debit) jika ada
-            if ($request->diskon_total > 0) {
+            if ($diskonTotal > 0) {
                 $entry->items()->create([
                     'user_id' => $userId,
                     'journal_entry_id' => $entry->id,
                     'account_id' => $accounts['4102']->id,
-                    'debit' => $request->diskon_total,
+                    'debit' => $diskonTotal,
                     'credit' => 0,
                 ]);
             }
 
             // Jurnal Item Credit Pendapatan Penjualan
-            $pendapatanTotal = $request->grand_total + ($request->diskon_total ?? 0);
+            $pendapatanTotal = $grandTotal + $diskonTotal;
             $entry->items()->create([
                 'user_id' => $userId,
                 'journal_entry_id' => $entry->id,
@@ -180,9 +184,9 @@ class KasirController extends Controller
                 }
             }
 
-            $isNonTunai = in_array(strtolower(str_replace([' ', '-'], '_', $namaPembayaran)), ['transfer_bank', 'qris']);
-            $uangBayar = $isNonTunai ? ($request->uang_bayar ?: $request->grand_total) : $request->uang_bayar;
-            $uangKembalian = $isNonTunai ? 0 : ($request->uang_kembalian ?? 0);
+            $isNonTunai = in_array(strtolower(str_replace([' ', '-'], '_', $namaPembayaran)), ['transfer_bank', 'qris', 'transfer'], true);
+            $uangBayar = $isNonTunai ? $grandTotal : (float) $request->uang_bayar;
+            $uangKembalian = $isNonTunai ? 0.0 : max(0.0, $uangBayar - $grandTotal);
 
             // Simpan Log Transaksi Kasir
             KasirTransactionLog::create([
@@ -192,8 +196,8 @@ class KasirController extends Controller
                 'tanggal_transaksi' => now(),
                 'bayar' => $uangBayar,
                 'kembalian' => $uangKembalian,
-                'jumlah' => $request->grand_total,
-                'diskon' => $request->diskon_total ?? 0,
+                'jumlah' => $grandTotal,
+                'diskon' => $diskonTotal,
                 'paket_diskon_id' => $request->paket_diskon_id,
             ]);
 
@@ -211,8 +215,8 @@ class KasirController extends Controller
                 'items' => $receiptItems,
                 'subtotal_keseluruhan' => $pendapatanTotal,
                 'userId' => $userId,
-                'diskon' => $request->diskon_total ?? 0,
-                'total' => $request->grand_total,
+                'diskon' => $diskonTotal,
+                'total' => $grandTotal,
                 'bayar' => $uangBayar,
                 'kembali' => $uangKembalian,
             ];
@@ -321,7 +325,11 @@ class KasirController extends Controller
                 throw new \Exception('Akun Kas Utama (1101) atau Pendapatan Penjualan (4101) tidak ditemukan.');
             }
 
-            if ($request->diskon_total > 0 && ! isset($accounts['4102'])) {
+            $totals = $request->calculatedTotals();
+            $grandTotal = $totals['grand_total'];
+            $diskonTotal = $totals['diskon_total'];
+
+            if ($diskonTotal > 0 && ! isset($accounts['4102'])) {
                 $accounts['4102'] = $this->ensurePotonganPenjualanAccount($userId);
             }
 
@@ -339,21 +347,21 @@ class KasirController extends Controller
                 'user_id' => $userId,
                 'journal_entry_id' => $entry->id,
                 'account_id' => $accounts['1101']->id,
-                'debit' => $request->grand_total,
+                'debit' => $grandTotal,
                 'credit' => 0,
             ]);
 
-            if ($request->diskon_total > 0) {
+            if ($diskonTotal > 0) {
                 $entry->items()->create([
                     'user_id' => $userId,
                     'journal_entry_id' => $entry->id,
                     'account_id' => $accounts['4102']->id,
-                    'debit' => $request->diskon_total,
+                    'debit' => $diskonTotal,
                     'credit' => 0,
                 ]);
             }
 
-            $pendapatanTotal = $request->grand_total + ($request->diskon_total ?? 0);
+            $pendapatanTotal = $grandTotal + $diskonTotal;
             $entry->items()->create([
                 'user_id' => $userId,
                 'journal_entry_id' => $entry->id,
@@ -428,16 +436,16 @@ class KasirController extends Controller
                 KartuGudang::recalculateBalances((int) $barangId);
             }
 
-            $isNonTunai = in_array(strtolower(str_replace([' ', '-'], '_', $namaPembayaran)), ['transfer_bank', 'qris']);
-            $uangBayar = $isNonTunai ? ($request->uang_bayar ?: $request->grand_total) : $request->uang_bayar;
-            $uangKembalian = $isNonTunai ? 0 : ($request->uang_kembalian ?? 0);
+            $isNonTunai = in_array(strtolower(str_replace([' ', '-'], '_', $namaPembayaran)), ['transfer_bank', 'qris', 'transfer'], true);
+            $uangBayar = $isNonTunai ? $grandTotal : (float) $request->uang_bayar;
+            $uangKembalian = $isNonTunai ? 0.0 : max(0.0, $uangBayar - $grandTotal);
 
             $log->update([
                 'uraian' => "Penjualan Kasir - Pembayaran: {$namaPembayaran}",
                 'bayar' => $uangBayar,
                 'kembalian' => $uangKembalian,
-                'jumlah' => $request->grand_total,
-                'diskon' => $request->diskon_total ?? 0,
+                'jumlah' => $grandTotal,
+                'diskon' => $diskonTotal,
                 'paket_diskon_id' => $request->paket_diskon_id,
             ]);
 

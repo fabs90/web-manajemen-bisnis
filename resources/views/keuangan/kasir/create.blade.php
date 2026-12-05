@@ -120,11 +120,11 @@
 
                         <label><strong>Total Diskon</strong></label>
                         <div class="total-box mb-3" id="diskon-box" style="color: #ff9800; font-size: 20px;">- Rp 0</div>
-                        <input type="hidden" name="diskon_total" id="diskon-total-value" value="0">
+                        <input type="hidden" id="diskon-total-value" value="0">
 
                         <label><strong>Total Bayar</strong></label>
                         <div class="total-box mb-3" id="grand-total">Rp 0</div>
-                        <input type="hidden" name="grand_total" id="grand-total-value">
+                        <input type="hidden" id="grand-total-value">
                         <label class="fw-bold">Uang Dibayar</label>
                         <input type="text" name="uang_bayar" id="bayar" class="form-control rupiah mb-1"
                             placeholder="Masukkan uang" autocomplete="off">
@@ -132,7 +132,7 @@
 
                         <label class="fw-bold mt-2">Kembalian</label>
                         <input type="text" id="kembalian" class="form-control mb-3" readonly>
-                        <input type="hidden" name="uang_kembalian" id="kembalian-value">
+                        <input type="hidden" id="kembalian-value">
 
 
                         <button type="submit" class="btn btn-primary w-100 btn-action" id="btn-simpan" disabled>

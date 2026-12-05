@@ -156,11 +156,11 @@
 
                         <label><strong>Total Diskon</strong></label>
                         <div class="total-box mb-3" id="diskon-box" style="color: #ff9800; font-size: 20px;">- Rp {{ number_format($log->diskon ?? 0, 0, ',', '.') }}</div>
-                        <input type="hidden" name="diskon_total" id="diskon-total-value" value="{{ (int) ($log->diskon ?? 0) }}">
+                        <input type="hidden" id="diskon-total-value" value="{{ (int) ($log->diskon ?? 0) }}">
 
                         <label><strong>Total Bayar</strong></label>
                         <div class="total-box mb-3" id="grand-total">Rp {{ number_format($log->jumlah ?? 0, 0, ',', '.') }}</div>
-                        <input type="hidden" name="grand_total" id="grand-total-value" value="{{ (int) ($log->jumlah ?? 0) }}">
+                        <input type="hidden" id="grand-total-value" value="{{ (int) ($log->jumlah ?? 0) }}">
                         <label class="fw-bold">Uang Dibayar</label>
                         <input type="text" name="uang_bayar" id="bayar" class="form-control rupiah mb-1"
                             value="{{ (int) ($log->bayar ?? $log->jumlah ?? 0) }}"
@@ -169,7 +169,7 @@
 
                         <label class="fw-bold mt-2">Kembalian</label>
                         <input type="text" id="kembalian" class="form-control mb-3" readonly>
-                        <input type="hidden" name="uang_kembalian" id="kembalian-value" value="{{ (int) ($log->kembalian ?? 0) }}">
+                        <input type="hidden" id="kembalian-value" value="{{ (int) ($log->kembalian ?? 0) }}">
 
                         <button type="submit" class="btn btn-warning text-white w-100 btn-action" id="btn-simpan">
                             💾 Perbarui Transaksi

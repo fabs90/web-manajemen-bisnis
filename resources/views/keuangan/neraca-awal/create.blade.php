@@ -231,7 +231,6 @@
             @enderror
         </div>
         <button type="submit" class="btn btn-primary">Submit</button>
-        <input type="hidden" id="total_persediaan" name="total_persediaan" value="0">
     </form>
 
 
@@ -385,9 +384,6 @@
                 // tampilkan / sembunyikan tabel
                 table.style.display = selectedIds.length ? 'table' : 'none';
                 grandTotalCell.textContent = 'Rp ' + grandTotal.toLocaleString('id-ID');
-
-                // simpan total ke hidden input agar bisa dikirim ke backend
-                document.getElementById('total_persediaan').value = grandTotal;
             }
 
             $('#barang_select').on('change', updatePersediaanTable);
