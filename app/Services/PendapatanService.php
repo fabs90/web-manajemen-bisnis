@@ -161,7 +161,7 @@ class PendapatanService
                     continue;
                 }
 
-                $detailBarang = Barang::find($barangId);
+                $detailBarang = Barang::query()->where('user_id', $userId)->find($barangId);
                 if (! $detailBarang) {
                     continue;
                 }

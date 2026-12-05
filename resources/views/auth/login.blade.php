@@ -18,16 +18,6 @@
                 required autofocus>
         </div>
 
-        <div class="form-group">
-            <label for="role">Pilih Jenis Akun</label>
-            <select id="role" name="role" required>
-                <option value="" disabled selected>Pilih...</option>
-                <option value="ukm" {{ old('role') == 'ukm' ? 'selected' : '' }}>UKM</option>
-                <option value="nelayan" {{ old('role') == 'nelayan' ? 'selected' : '' }}>Nelayan</option>
-                <option value="koperasi" {{ old('role') == 'koperasi' ? 'selected' : '' }}>Koperasi</option>
-            </select>
-        </div>
-
         <div class="form-group password-group">
             <label for="password">Kata Sandi</label>
             <div class="password-wrapper">

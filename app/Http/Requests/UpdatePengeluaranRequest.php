@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Account;
 use App\Models\JournalItem;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdatePengeluaranRequest extends FormRequest
 {
@@ -32,7 +33,9 @@ class UpdatePengeluaranRequest extends FormRequest
                 $utangAccount = Account::where('user_id', $userId)->where('code', '2101')->first();
 
                 if ($utangAccount) {
-                    $journalItem = JournalItem::find($this->hutang_id);
+                    $journalItem = JournalItem::query()
+                        ->where('user_id', $userId)
+                        ->find($this->hutang_id);
                     if ($journalItem) {
                         $pelangganId = $journalItem->sub_ledger_id;
                         $balance = JournalItem::where('user_id', $userId)
@@ -66,16 +69,28 @@ class UpdatePengeluaranRequest extends FormRequest
             'tanggal' => 'required|date',
             'jenis_pengeluaran' => 'required|in:tunai,kredit',
 
-            'nama_kreditur' => 'required_if:jenis_pengeluaran,kredit|nullable|integer|exists:pelanggan,id',
+            'nama_kreditur' => [
+                'required_if:jenis_pengeluaran,kredit',
+                'nullable',
+                'integer',
+                Rule::exists('pelanggan', 'id')->where(fn ($query) => $query->where('user_id', auth()->id())),
+            ],
 
             'jenis_keperluan' => 'required|in:membeli_barang,lain_lain,membayar_hutang,kas_kecil',
 
             'barang_dibeli' => 'required_if:jenis_keperluan,membeli_barang|array',
-            'barang_dibeli.*' => 'required_if:jenis_keperluan,membeli_barang|exists:barang,id',
+            'barang_dibeli.*' => [
+                'required_if:jenis_keperluan,membeli_barang',
+                Rule::exists('barang', 'id')->where(fn ($query) => $query->where('user_id', auth()->id())),
+            ],
             'jumlah_barang_dibeli' => 'required_if:jenis_keperluan,membeli_barang|array',
             'jumlah_barang_dibeli.*' => 'required_if:jenis_keperluan,membeli_barang|integer|min:1',
 
-            'hutang_id' => 'required_if:jenis_keperluan,membayar_hutang|nullable|exists:journal_items,id',
+            'hutang_id' => [
+                'required_if:jenis_keperluan,membayar_hutang',
+                'nullable',
+                Rule::exists('journal_items', 'id')->where(fn ($query) => $query->where('user_id', auth()->id())),
+            ],
 
             'potongan_pembelian' => 'nullable|numeric|min:0',
             'biaya_lain' => 'nullable|numeric|min:0',

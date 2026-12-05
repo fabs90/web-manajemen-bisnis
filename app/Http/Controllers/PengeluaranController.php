@@ -405,10 +405,11 @@ class PengeluaranController extends Controller
 
     public function destroyHutang(int $id): RedirectResponse
     {
-        // Dalam sistem jurnal, menghapus satu item hutang berarti menghapus entry jurnalnya
-        // atau melakukan penyesuaian. Di sini kita asumsikan hapus entry terkait item tersebut.
+        $item = JournalItem::query()
+            ->where('user_id', auth()->id())
+            ->findOrFail($id);
+
         try {
-            $item = JournalItem::findOrFail($id);
             $this->pengeluaranService->destroy($item->journal_entry_id, auth()->id());
 
             return redirect()

@@ -65,7 +65,7 @@ class PengeluaranService
 
         $description = 'Pengeluaran lain-lain: '.$data['uraian_pengeluaran'];
         if (($data['jenis_pengeluaran'] ?? 'tunai') !== 'tunai' && ! empty($data['nama_kreditur'])) {
-            $kreditur = Pelanggan::find($data['nama_kreditur']);
+            $kreditur = Pelanggan::query()->where('user_id', $userId)->find($data['nama_kreditur']);
             if ($kreditur) {
                 $description .= ' (berhutang kepada '.$kreditur->nama.')';
             }
@@ -145,7 +145,7 @@ class PengeluaranService
         $biayaLain = $data['biaya_lain'] ?? 0;
         $totalKeluar = $data['jumlah'] ?? ($jumlahBayar + $adminBank - $potongan + $biayaLain);
 
-        $hutangItem = JournalItem::findOrFail($data['hutang_id']);
+        $hutangItem = JournalItem::query()->where('user_id', $userId)->findOrFail($data['hutang_id']);
 
         $entry = JournalEntry::create([
             'user_id' => $userId,
@@ -205,7 +205,7 @@ class PengeluaranService
         if (! empty($data['barang_dibeli'])) {
             foreach ($data['barang_dibeli'] as $index => $barangId) {
                 $qty = $data['jumlah_barang_dibeli'][$index] ?? 0;
-                $barang = Barang::find($barangId);
+                $barang = Barang::query()->where('user_id', $userId)->find($barangId);
                 $baseAmount += ($barang->harga_beli_per_unit ?? 0) * $qty;
             }
         }
@@ -214,7 +214,7 @@ class PengeluaranService
 
         $description = 'Pembelian barang: '.$data['uraian_pengeluaran'];
         if (($data['jenis_pengeluaran'] ?? 'tunai') !== 'tunai' && ! empty($data['nama_kreditur'])) {
-            $kreditur = Pelanggan::find($data['nama_kreditur']);
+            $kreditur = Pelanggan::query()->where('user_id', $userId)->find($data['nama_kreditur']);
             if ($kreditur) {
                 $description .= ' (Secara kredit kepada '.$kreditur->nama.')';
             }
@@ -275,7 +275,7 @@ class PengeluaranService
             ]);
 
             if (! empty($data['nama_kreditur'])) {
-                $krediturNama = Pelanggan::find($data['nama_kreditur'])?->nama ?? '';
+                $krediturNama = Pelanggan::query()->where('user_id', $userId)->find($data['nama_kreditur'])?->nama ?? '';
 
                 $spp = SuratPesananPembelian::create([
                     'jenis' => 'transaksi_keluar',
@@ -291,7 +291,7 @@ class PengeluaranService
                 if (! empty($data['barang_dibeli'])) {
                     foreach ($data['barang_dibeli'] as $index => $barangId) {
                         $qty = $data['jumlah_barang_dibeli'][$index] ?? 0;
-                        $barang = Barang::find($barangId);
+                        $barang = Barang::query()->where('user_id', $userId)->find($barangId);
 
                         SuratPesananPembelianDetail::create([
                             'spp_id' => $spp->id,
@@ -515,7 +515,7 @@ class PengeluaranService
 
         $description = 'Pengeluaran lain-lain: '.$data['uraian_pengeluaran'];
         if (($data['jenis_pengeluaran'] ?? 'tunai') !== 'tunai' && ! empty($data['nama_kreditur'])) {
-            $kreditur = Pelanggan::find($data['nama_kreditur']);
+            $kreditur = Pelanggan::query()->where('user_id', $userId)->find($data['nama_kreditur']);
             if ($kreditur) {
                 $description .= ' (berhutang kepada '.$kreditur->nama.')';
             }
@@ -590,7 +590,7 @@ class PengeluaranService
         $biayaLain = $data['biaya_lain'] ?? 0;
         $totalKeluar = $data['jumlah'] ?? ($jumlahBayar + $adminBank - $potongan + $biayaLain);
 
-        $hutangItem = JournalItem::findOrFail($data['hutang_id']);
+        $hutangItem = JournalItem::query()->where('user_id', $userId)->findOrFail($data['hutang_id']);
 
         $entry->update([
             'date' => $data['tanggal'],
@@ -645,7 +645,7 @@ class PengeluaranService
         if (! empty($data['barang_dibeli'])) {
             foreach ($data['barang_dibeli'] as $index => $barangId) {
                 $qty = $data['jumlah_barang_dibeli'][$index] ?? 0;
-                $barang = Barang::find($barangId);
+                $barang = Barang::query()->where('user_id', $userId)->find($barangId);
                 $baseAmount += ($barang->harga_beli_per_unit ?? 0) * $qty;
             }
         }
@@ -654,7 +654,7 @@ class PengeluaranService
 
         $description = 'Pembelian barang: '.$data['uraian_pengeluaran'];
         if (($data['jenis_pengeluaran'] ?? 'tunai') !== 'tunai' && ! empty($data['nama_kreditur'])) {
-            $kreditur = Pelanggan::find($data['nama_kreditur']);
+            $kreditur = Pelanggan::query()->where('user_id', $userId)->find($data['nama_kreditur']);
             if ($kreditur) {
                 $description .= ' (Secara kredit kepada '.$kreditur->nama.')';
             }

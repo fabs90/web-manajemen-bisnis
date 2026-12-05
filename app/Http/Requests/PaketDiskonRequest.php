@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PaketDiskonRequest extends FormRequest
 {
@@ -18,7 +19,10 @@ class PaketDiskonRequest extends FormRequest
             'jenis_diskon' => ['required', 'in:persentase,nominal'],
             'nilai_diskon' => ['required', 'numeric', 'min:0'],
             'minimal_pembelian' => ['nullable', 'numeric', 'min:0'],
-            'barang_id' => ['nullable', 'exists:barang,id'],
+            'barang_id' => [
+                'nullable',
+                Rule::exists('barang', 'id')->where(fn ($q) => $q->where('user_id', auth()->id())),
+            ],
             'is_active' => ['boolean'],
         ];
     }

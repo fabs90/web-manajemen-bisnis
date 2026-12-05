@@ -7,6 +7,7 @@ use App\Models\Barang;
 use App\Models\KartuGudang;
 use App\Models\SPB\SuratPengirimanBarang;
 use App\Models\SPB\SuratPengirimanBarangDetail;
+use App\Models\SPP\SuratPesananPenjualan;
 use App\Models\SPP\SuratPesananPenjualanDetail;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
@@ -45,10 +46,14 @@ class SuratPengirimanBarangService
                 );
             }
 
+            $spp = SuratPesananPenjualan::query()
+                ->where('user_id', auth()->id())
+                ->findOrFail($data['spp_id']);
+
             // Simpan header SPB
             $spb = SuratPengirimanBarang::create([
                 'spp_id' => null,
-                'pesanan_penjualan_id' => $data['spp_id'] ?? null,
+                'pesanan_penjualan_id' => $spp->id,
                 'nomor_pengiriman_barang' => $data['nomor_pengiriman_barang'],
                 'tanggal_terima' => $data['tanggal_terima'],
                 'status_pengiriman' => $data['status_pengiriman'],
@@ -65,10 +70,14 @@ class SuratPengirimanBarangService
             // Simpan detail barang
             if (isset($data['items']) && is_array($data['items'])) {
                 foreach ($data['items'] as $item) {
+                    $sppDetail = SuratPesananPenjualanDetail::query()
+                        ->where('pesanan_penjualan_id', $spp->id)
+                        ->findOrFail($item['spp_detail_id']);
+
                     $spbDetail = SuratPengirimanBarangDetail::create([
                         'spb_id' => $spb->id,
                         'spp_detail_id' => null,
-                        'pesanan_penjualan_detail_id' => $item['spp_detail_id'],
+                        'pesanan_penjualan_detail_id' => $sppDetail->id,
                         'jumlah_dikirim' => $item['jumlah_dikirim'] ?? 0,
                         'keterangan' => $item['keterangan'] ?? null,
                     ]);
@@ -76,7 +85,6 @@ class SuratPengirimanBarangService
                     // Pengurangan stok (Kartu Gudang)
                     $qtyDikirim = $item['jumlah_dikirim'] ?? 0;
                     if ($qtyDikirim > 0) {
-                        $sppDetail = SuratPesananPenjualanDetail::find($item['spp_detail_id']);
                         if ($sppDetail) {
                             $barang = null;
                             if ($sppDetail->barang_id) {
@@ -221,7 +229,9 @@ class SuratPengirimanBarangService
             if (isset($data['items']) && is_array($data['items'])) {
                 foreach ($data['items'] as $item) {
                     if (isset($item['spb_detail_id'])) {
-                        $detail = SuratPengirimanBarangDetail::find($item['spb_detail_id']);
+                        $detail = SuratPengirimanBarangDetail::query()
+                            ->where('spb_id', $spb->id)
+                            ->find($item['spb_detail_id']);
                         if ($detail) {
                             $oldJumlahDikirim = $detail->jumlah_dikirim;
                             $newJumlahDikirim = $item['jumlah_dikirim'] ?? 0;

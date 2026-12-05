@@ -31,7 +31,6 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
-            'role' => ['required', 'string', 'in:ukm,nelayan,koperasi'],
             'cf-turnstile-response' => ['required', new Turnstile],
         ];
     }
@@ -47,8 +46,6 @@ class LoginRequest extends FormRequest
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
             'password.required' => 'Kata sandi wajib diisi.',
-            'role.required' => 'Silakan pilih jenis akun terlebih dahulu.',
-            'role.in' => 'Jenis akun yang dipilih tidak valid.',
             'cf-turnstile-response.required' => 'Anti-bot verification wajib diisi.',
         ];
     }
@@ -76,8 +73,9 @@ class LoginRequest extends FormRequest
         }
 
         $user = Auth::user();
+        $allowedAdminEmail = config('auth.superadmin_email');
 
-        if ($user && $user->isAdmin()) {
+        if ($user && $user->isAdmin() && $allowedAdminEmail !== null && $allowedAdminEmail !== '' && Str::lower($user->email) !== Str::lower($allowedAdminEmail)) {
             Auth::guard('web')->logout();
             $this->session()->invalidate();
             $this->session()->regenerateToken();
@@ -85,19 +83,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => 'Akun admin harus masuk melalui halaman login admin.',
-            ]);
-        }
-
-        if ($user && $user->role !== $this->string('role')->toString()) {
-            Auth::guard('web')->logout();
-            $this->session()->invalidate();
-            $this->session()->regenerateToken();
-
-            RateLimiter::hit($this->throttleKey());
-
-            throw ValidationException::withMessages([
-                'role' => 'Jenis akun yang dipilih tidak sesuai dengan akun Anda.',
+                'email' => 'Akun Anda tidak memiliki hak akses sebagai admin.',
             ]);
         }
 

@@ -114,7 +114,9 @@ class MemoKreditController extends Controller
 
         foreach ($request->barang_id as $index => $barangDetailId) {
             $qty = $request->jumlah_dikembalikan[$index] ?? 0;
-            $sppDetail = SuratPesananPenjualanDetail::find($barangDetailId);
+            $sppDetail = SuratPesananPenjualanDetail::query()
+                ->whereHas('pesananPenjualan', fn ($query) => $query->where('user_id', auth()->id()))
+                ->find($barangDetailId);
 
             if ($sppDetail && $qty > $sppDetail->kuantitas) {
                 return redirect()->back()

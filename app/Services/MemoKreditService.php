@@ -28,11 +28,22 @@ class MemoKreditService
 
             $nomorMemo = $request->nomor_memo;
 
+            $faktur = FakturPenjualan::query()
+                ->with('suratPengirimanBarang')
+                ->where('user_id', auth()->id())
+                ->findOrFail($request->faktur_id);
+
+            $pelanggan = Pelanggan::query()
+                ->where('user_id', auth()->id())
+                ->findOrFail($request->pelanggan_id);
+
+            $expectedPesananPenjualanId = $faktur->suratPengirimanBarang?->pesanan_penjualan_id;
+
             // Simpan memo utama
             $memo = MemoKredit::create([
                 'nomor_memo' => $nomorMemo,
                 'tanggal' => $request->tanggal,
-                'faktur_penjualan_id' => $request->faktur_id,
+                'faktur_penjualan_id' => $faktur->id,
                 'alasan_pengembalian' => $request->alasan_pengembalian,
                 'total' => 0, // Akan diupdate nanti
                 'user_id' => auth()->id(),
@@ -44,7 +55,14 @@ class MemoKreditService
                 $hargaSatuan = $this->cleanRupiah($request->harga[$index]);
                 $jumlah = $this->cleanRupiah($request->total[$index]);
 
-                $sppDetail = SuratPesananPenjualanDetail::findOrFail($barangDetailId);
+                $sppDetailQuery = SuratPesananPenjualanDetail::query()
+                    ->whereHas('pesananPenjualan', fn ($query) => $query->where('user_id', auth()->id()));
+
+                if ($expectedPesananPenjualanId !== null) {
+                    $sppDetailQuery->where('pesanan_penjualan_id', $expectedPesananPenjualanId);
+                }
+
+                $sppDetail = $sppDetailQuery->findOrFail($barangDetailId);
 
                 MemoKreditDetail::create([
                     'memo_kredit_id' => $memo->id,
@@ -126,7 +144,7 @@ class MemoKreditService
                     'debit' => 0,
                     'credit' => $totalSalesAmount,
                     'sub_ledger_type' => Pelanggan::class,
-                    'sub_ledger_id' => $request->pelanggan_id,
+                    'sub_ledger_id' => $pelanggan->id,
                 ]);
 
                 // 3. Debit: Persediaan (1105) - Menambah Persediaan

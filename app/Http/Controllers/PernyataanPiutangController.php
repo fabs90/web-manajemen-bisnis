@@ -27,8 +27,10 @@ class PernyataanPiutangController extends Controller
             return redirect()->back()->with('error', 'Silakan login terlebih dahulu.');
         }
 
-        $pelanggan = Pelanggan::findOrFail($pelangganId);
-        $totalPiutang = $this->service->getTotalPiutangPelanggan($pelangganId);
+        $pelanggan = Pelanggan::query()
+            ->where('user_id', $user->id)
+            ->findOrFail($pelangganId);
+        $totalPiutang = $this->service->getTotalPiutangPelanggan($pelanggan->id);
 
         $pdf = Pdf::setOptions([
             'isRemoteEnabled' => true, // Diaktifkan agar bisa memuat gambar jika perlu

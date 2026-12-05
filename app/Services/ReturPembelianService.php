@@ -26,13 +26,15 @@ class ReturPembelianService
             $totalPurchaseAmount = 0;
 
             $nomorRetur = $request->nomor_retur;
-            $spp = SuratPesananPembelian::findOrFail($request->spp_id);
+            $spp = SuratPesananPembelian::query()
+                ->where('user_id', auth()->id())
+                ->findOrFail($request->spp_id);
 
             // Simpan memo utama (Retur Pembelian)
             $retur = ReturPembelian::create([
                 'nomor_retur' => $nomorRetur,
                 'tanggal' => $request->tanggal,
-                'pesanan_pembelian_id' => $request->spp_id,
+                'pesanan_pembelian_id' => $spp->id,
                 'supplier_id' => $spp->supplier_id,
                 'alasan_pengembalian' => $request->alasan_pengembalian,
                 'total' => 0, // Akan diupdate nanti
@@ -49,7 +51,9 @@ class ReturPembelianService
                 $hargaSatuan = $this->cleanRupiah($request->harga[$index]);
                 $jumlah = $this->cleanRupiah($request->total[$index]);
 
-                $sppDetail = SuratPesananPembelianDetail::findOrFail($barangDetailId);
+                $sppDetail = SuratPesananPembelianDetail::query()
+                    ->where('spp_id', $spp->id)
+                    ->findOrFail($barangDetailId);
 
                 ReturPembelianDetail::create([
                     'retur_pembelian_id' => $retur->id,

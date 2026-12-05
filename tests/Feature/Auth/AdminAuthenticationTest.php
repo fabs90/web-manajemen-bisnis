@@ -11,25 +11,14 @@ beforeEach(function () {
     ]);
 });
 
-test('admin login screen can be rendered on dedicated route', function () {
-    $response = $this->get(route('admin.login'));
-
-    $response->assertSuccessful();
-    $response->assertSee('Masuk ke Admin');
-});
-
-test('superadmin login screen alias can still be rendered', function () {
-    $response = $this->get(route('superadmin.login'));
-
-    $response->assertSuccessful();
-});
-
-test('superadmin can authenticate via admin login route and access admin index', function () {
+test('superadmin can authenticate via unified login route and access admin index', function () {
     $admin = User::factory()->create([
+        'email' => 'admin@email.com',
         'role' => 'superadmin',
+        'is_verified' => true,
     ]);
 
-    $response = $this->post(route('admin.login.store'), [
+    $response = $this->post(route('login'), [
         'email' => $admin->email,
         'password' => 'password',
         'cf-turnstile-response' => 'valid-token',
@@ -39,13 +28,17 @@ test('superadmin can authenticate via admin login route and access admin index',
     $response->assertRedirect(route('superadmin.index', absolute: false));
 });
 
-test('non-superadmin cannot login via admin login screen and gets human friendly error', function () {
-    $user = User::factory()->create([
-        'role' => 'ukm',
+test('superadmin login is restricted to configured superadmin email when set', function () {
+    config(['auth.superadmin_email' => 'admin@email.com']);
+
+    $otherAdmin = User::factory()->create([
+        'email' => 'other-admin@email.com',
+        'role' => 'superadmin',
+        'is_verified' => true,
     ]);
 
-    $response = $this->post(route('admin.login.store'), [
-        'email' => $user->email,
+    $response = $this->post(route('login'), [
+        'email' => $otherAdmin->email,
         'password' => 'password',
         'cf-turnstile-response' => 'valid-token',
     ]);
@@ -56,42 +49,28 @@ test('non-superadmin cannot login via admin login screen and gets human friendly
     ]);
 });
 
-test('admin login with invalid credentials returns human friendly error', function () {
-    $response = $this->post(route('admin.login.store'), [
-        'email' => 'unknown@example.com',
-        'password' => 'wrong-pass',
-        'cf-turnstile-response' => 'valid-token',
+test('non-superadmin cannot access superadmin dashboard', function () {
+    $user = User::factory()->create([
+        'role' => 'ukm',
+        'is_verified' => true,
     ]);
 
+    $response = $this->actingAs($user)->get(route('superadmin.index'));
+
+    $response->assertForbidden();
     $this->assertGuest();
-    $response->assertSessionHasErrors([
-        'email' => 'Email atau kata sandi yang Anda masukkan salah.',
-    ]);
 });
 
-test('admin login with missing inputs returns human friendly validation errors', function () {
-    $response = $this->post(route('admin.login.store'), [
-        'email' => '',
-        'password' => '',
-        'cf-turnstile-response' => '',
-    ]);
-
-    $response->assertSessionHasErrors([
-        'email' => 'Alamat email wajib diisi.',
-        'password' => 'Kata sandi wajib diisi.',
-        'cf-turnstile-response' => 'Anti-bot verification wajib diisi.',
-    ]);
-});
-
-test('superadmin can logout via admin logout route', function () {
+test('superadmin can logout and is redirected to unified login', function () {
     $admin = User::factory()->create([
         'role' => 'superadmin',
+        'is_verified' => true,
     ]);
 
-    $response = $this->actingAs($admin)->post(route('admin.logout'));
+    $response = $this->actingAs($admin)->post(route('superadmin.logout'));
 
     $this->assertGuest();
-    $response->assertRedirect(route('admin.login'));
+    $response->assertRedirect(route('login'));
 });
 
 test('admin user seeder creates a verified superadmin idempotently', function () {

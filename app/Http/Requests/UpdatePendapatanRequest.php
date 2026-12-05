@@ -49,7 +49,7 @@ class UpdatePendapatanRequest extends FormRequest
                 Rule::requiredIf(fn () => $jenis === 'kredit'),
                 'nullable',
                 'integer',
-                'exists:pelanggan,id',
+                Rule::exists('pelanggan', 'id')->where(fn ($query) => $query->where('user_id', auth()->id())),
             ],
         ];
     }

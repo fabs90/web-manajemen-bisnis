@@ -35,7 +35,7 @@ class NeracaAwalRequest extends FormRequest
                 'exclude_if:tidak_ada_piutang,1',
                 'required',
                 Rule::exists('pelanggan', 'id')->where(
-                    fn ($q) => $q->where('jenis', 'debitur'),
+                    fn ($q) => $q->where('jenis', 'debitur')->where('user_id', auth()->id()),
                 ),
             ],
             'piutang.*.jumlah' => [
@@ -63,7 +63,7 @@ class NeracaAwalRequest extends FormRequest
                 'exclude_if:tidak_ada_hutang,1',
                 'required',
                 Rule::exists('pelanggan', 'id')->where(
-                    fn ($q) => $q->where('jenis', 'kreditur'),
+                    fn ($q) => $q->where('jenis', 'kreditur')->where('user_id', auth()->id()),
                 ),
             ],
             'hutang.*.jumlah' => [
@@ -86,7 +86,9 @@ class NeracaAwalRequest extends FormRequest
 
             // Barang
             'barang_ids' => ['required', 'array'],
-            'barang_ids.*' => ['exists:barang,id'],
+            'barang_ids.*' => [
+                Rule::exists('barang', 'id')->where(fn ($q) => $q->where('user_id', auth()->id())),
+            ],
 
             // Persediaan
             'total_persediaan' => ['required', 'numeric', 'min:0'],

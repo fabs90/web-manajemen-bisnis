@@ -9,10 +9,11 @@ beforeEach(function () {
     ]);
 });
 
-test('login screen can be rendered', function () {
+test('login screen can be rendered without role dropdown', function () {
     $response = $this->get('/login');
 
     $response->assertSuccessful();
+    $response->assertDontSee('name="role"', false);
 });
 
 test('users can authenticate using the login screen', function () {
@@ -24,50 +25,11 @@ test('users can authenticate using the login screen', function () {
     $response = $this->post('/login', [
         'email' => $user->email,
         'password' => 'password',
-        'role' => 'ukm',
         'cf-turnstile-response' => 'valid-token',
     ]);
 
     $this->assertAuthenticated();
     $response->assertRedirect(route('dashboard', absolute: false));
-});
-
-test('superadmin cannot authenticate via regular user login screen', function () {
-    $admin = User::factory()->create([
-        'role' => 'superadmin',
-        'is_verified' => true,
-    ]);
-
-    $response = $this->post('/login', [
-        'email' => $admin->email,
-        'password' => 'password',
-        'role' => 'ukm',
-        'cf-turnstile-response' => 'valid-token',
-    ]);
-
-    $this->assertGuest();
-    $response->assertSessionHasErrors([
-        'email' => 'Akun admin harus masuk melalui halaman login admin.',
-    ]);
-});
-
-test('users cannot authenticate with mismatched role', function () {
-    $user = User::factory()->create([
-        'role' => 'ukm',
-        'is_verified' => true,
-    ]);
-
-    $response = $this->post('/login', [
-        'email' => $user->email,
-        'password' => 'password',
-        'role' => 'nelayan',
-        'cf-turnstile-response' => 'valid-token',
-    ]);
-
-    $this->assertGuest();
-    $response->assertSessionHasErrors([
-        'role' => 'Jenis akun yang dipilih tidak sesuai dengan akun Anda.',
-    ]);
 });
 
 test('users can not authenticate with invalid password and receives human friendly error', function () {
@@ -78,7 +40,6 @@ test('users can not authenticate with invalid password and receives human friend
     $response = $this->post('/login', [
         'email' => $user->email,
         'password' => 'wrong-password',
-        'role' => 'ukm',
         'cf-turnstile-response' => 'valid-token',
     ]);
 
@@ -92,14 +53,12 @@ test('users see human friendly validation error when required fields are missing
     $response = $this->post('/login', [
         'email' => '',
         'password' => '',
-        'role' => '',
         'cf-turnstile-response' => '',
     ]);
 
     $response->assertSessionHasErrors([
         'email' => 'Alamat email wajib diisi.',
         'password' => 'Kata sandi wajib diisi.',
-        'role' => 'Silakan pilih jenis akun terlebih dahulu.',
         'cf-turnstile-response' => 'Anti-bot verification wajib diisi.',
     ]);
 });

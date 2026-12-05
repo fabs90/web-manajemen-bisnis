@@ -100,6 +100,8 @@ class SuratMasukController extends Controller
         try {
             $surat = DB::table('agenda_surat_masuk')->where('user_id', auth()->id())->where('id', $id)->first();
             if (! $surat) {
+                DB::rollBack();
+
                 return redirect()
                     ->route('administrasi.surat-masuk.index')
                     ->with('error', 'Surat masuk tidak ditemukan.');
@@ -140,6 +142,7 @@ class SuratMasukController extends Controller
                 $tujuan[$column] = in_array($label, $request->tujuan_status ?? []);
             }
             DB::table('agenda_surat_masuk')
+                ->where('user_id', auth()->id())
                 ->where('id', $id)
                 ->update(
                     array_merge(

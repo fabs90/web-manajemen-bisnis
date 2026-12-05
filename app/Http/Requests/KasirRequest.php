@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\JenisPembayaran;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class KasirRequest extends FormRequest
 {
@@ -86,13 +87,19 @@ class KasirRequest extends FormRequest
             'jenis_pembayaran_id' => ['required', 'exists:jenis_pembayaran,id'],
             'grand_total' => ['required', 'numeric', 'min:0'],
             'id_barang_terjual' => ['required', 'array', 'min:1'],
-            'id_barang_terjual.*' => ['required', 'exists:barang,id'],
+            'id_barang_terjual.*' => [
+                'required',
+                Rule::exists('barang', 'id')->where(fn ($query) => $query->where('user_id', auth()->id())),
+            ],
             'jumlah_barang_dijual' => ['required', 'array'],
             'jumlah_barang_dijual.*' => ['required', 'numeric', 'min:1'],
             'uang_bayar' => $isNonTunai ? ['nullable', 'numeric'] : ['required', 'numeric', 'gte:grand_total'],
             'uang_kembalian' => $isNonTunai ? ['nullable', 'numeric'] : ['required', 'numeric', 'min:0'],
             'diskon_total' => ['nullable', 'numeric', 'min:0'],
-            'paket_diskon_id' => ['nullable', 'exists:paket_diskons,id'],
+            'paket_diskon_id' => [
+                'nullable',
+                Rule::exists('paket_diskons', 'id')->where(fn ($query) => $query->where('user_id', auth()->id())),
+            ],
         ];
     }
 

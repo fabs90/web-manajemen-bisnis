@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\DebiturRequest;
 use App\Models\Pelanggan;
-use Illuminate\Support\Facades\Log;
 
 class DebiturController extends Controller
 {
@@ -35,23 +34,12 @@ class DebiturController extends Controller
 
     public function destroy(Pelanggan $pelanggan)
     {
-        $pelanggan = Pelanggan::where('user_id', auth()->id())->where('id', $pelanggan->id)->first();
-        if ($pelanggan) {
-            $pelanggan->delete();
+        abort_unless((int) $pelanggan->user_id === (int) auth()->id(), 404);
 
-            return redirect()
-                ->route('debitur-kreditur.list')
-                ->with('success', 'Berhasil menghapus debitur/kreditur.');
-        } else {
-            Log::error('Failed to delete debitur/kreditur', [
-                'function' => __FUNCTION__,
-                'line' => __LINE__,
-                'pelanggan_id' => $pelanggan->id ?? null,
-            ]);
+        $pelanggan->delete();
 
-            return redirect()
-                ->route('debitur-kreditur.list')
-                ->with('error', 'Gagal menghapus debitur/kreditur.');
-        }
+        return redirect()
+            ->route('debitur-kreditur.list')
+            ->with('success', 'Berhasil menghapus debitur/kreditur.');
     }
 }

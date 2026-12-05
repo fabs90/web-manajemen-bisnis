@@ -103,7 +103,7 @@ class PendapatanRequest extends FormRequest
                 Rule::requiredIf(fn () => in_array($jenis, ['piutang', 'kredit', 'pelunasan_piutang']) || $this->ada_debitur_check === true),
                 'nullable',
                 'integer',
-                'exists:pelanggan,id',
+                Rule::exists('pelanggan', 'id')->where(fn ($query) => $query->where('user_id', auth()->id())),
             ],
 
             // -------------------------------------------------
@@ -143,7 +143,11 @@ class PendapatanRequest extends FormRequest
             'barang_terjual.*' => [
                 Rule::when(
                     fn () => $this->barang_terjual_check === false,
-                    ['required', 'integer', 'exists:barang,id'],
+                    [
+                        'required',
+                        'integer',
+                        Rule::exists('barang', 'id')->where(fn ($query) => $query->where('user_id', auth()->id())),
+                    ],
                     ['nullable', 'integer'],
                 ),
             ],
@@ -256,7 +260,9 @@ class PendapatanRequest extends FormRequest
                 $totalCalculated = 0;
                 foreach ($this->barang_terjual as $index => $barangId) {
                     if ($barangId) {
-                        $barang = Barang::find($barangId);
+                        $barang = Barang::query()
+                            ->where('user_id', $userId)
+                            ->find($barangId);
                         if ($barang) {
                             $harga = $barang->harga_jual_per_unit;
                             $qty =

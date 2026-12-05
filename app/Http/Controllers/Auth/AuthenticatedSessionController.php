@@ -34,6 +34,11 @@ class AuthenticatedSessionController extends Controller
         $user = Auth::user();
 
         switch ($user->role) {
+            // Check is admin
+            case 'superadmin':
+                return redirect()->intended(
+                    route('superadmin.index', absolute: false),
+                );
             case 'ukm':
             case 'nelayan':
             case 'koperasi':

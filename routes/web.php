@@ -895,4 +895,3 @@ Route::middleware(['web', 'auth', 'checkIsAdmin'])
     });
 
 require __DIR__.'/auth.php';
-require __DIR__.'/admin.php';

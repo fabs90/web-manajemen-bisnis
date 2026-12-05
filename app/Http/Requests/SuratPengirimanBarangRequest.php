@@ -2,7 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Models\SPB\SuratPengirimanBarangDetail;
+use App\Models\SPP\SuratPesananPenjualanDetail;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class SuratPengirimanBarangRequest extends FormRequest
 {
@@ -11,18 +15,30 @@ class SuratPengirimanBarangRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return auth()->check();
     }
 
     public function rules(): array
     {
         $butuhKonfirmasi = in_array($this->status_pengiriman, ['diterima']);
         $id = $this->route('id');
+        $userId = auth()->id();
 
         return [
             // ── SPB Info ────────────────────────────────────────────────
-            'spp_id' => ['required', 'string'],
-            'nomor_pengiriman_barang' => ['required', 'string', 'max:100', 'unique:surat_pengiriman_barang,nomor_pengiriman_barang'.($id ? ','.$id : '')],
+            'spp_id' => [
+                'required',
+                'integer',
+                Rule::exists('surat_pesanan_penjualan', 'id')->where(fn ($query) => $query->where('user_id', $userId)),
+            ],
+            'nomor_pengiriman_barang' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('surat_pengiriman_barang', 'nomor_pengiriman_barang')
+                    ->where(fn ($query) => $query->where('user_id', $userId))
+                    ->ignore($id),
+            ],
             'tanggal_pengiriman' => ['required', 'date'],
             'status_pengiriman' => ['required', 'in:diproses,dikirim,diterima,dibatalkan'],
             'jenis_pengiriman' => ['required', 'string', 'max:100'],
@@ -38,8 +54,42 @@ class SuratPengirimanBarangRequest extends FormRequest
 
             // ── Items ────────────────────────────────────────────────────
             'items' => ['required', 'array', 'min:1'],
-            'items.*.spp_detail_id' => ['required', 'string'],
-            'items.*.spb_detail_id' => ['nullable', 'string'],
+            'items.*.spp_detail_id' => [
+                'required',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($userId): void {
+                    $exists = SuratPesananPenjualanDetail::query()
+                        ->where('id', $value)
+                        ->where('pesanan_penjualan_id', $this->input('spp_id'))
+                        ->whereHas('pesananPenjualan', fn ($query) => $query->where('user_id', $userId))
+                        ->exists();
+
+                    if (! $exists) {
+                        $fail('Detail barang tidak ditemukan atau bukan milik Anda.');
+                    }
+                },
+            ],
+            'items.*.spb_detail_id' => $id
+                ? [
+                    'nullable',
+                    'integer',
+                    function (string $attribute, mixed $value, Closure $fail) use ($id, $userId): void {
+                        if ($value === null || $value === '') {
+                            return;
+                        }
+
+                        $exists = SuratPengirimanBarangDetail::query()
+                            ->where('id', $value)
+                            ->where('spb_id', $id)
+                            ->whereHas('suratPengirimanBarang', fn ($query) => $query->where('user_id', $userId))
+                            ->exists();
+
+                        if (! $exists) {
+                            $fail('Detail pengiriman tidak ditemukan atau bukan milik Anda.');
+                        }
+                    },
+                ]
+                : ['nullable', 'integer'],
             'items.*.jumlah_dikirim' => ['required', 'integer', 'min:0'],
             'items.*.keterangan' => ['nullable', 'string'],
         ];
@@ -70,7 +120,8 @@ class SuratPengirimanBarangRequest extends FormRequest
             'items.required' => 'Minimal satu barang harus ada.',
             'items.min' => 'Minimal satu barang harus ada.',
             'items.*.spp_detail_id.required' => 'Detail barang tidak valid.',
-            'items.*.spp_detail_id.exists' => 'Detail barang tidak ditemukan.',
+            'items.*.spp_detail_id.exists' => 'Detail barang tidak ditemukan atau bukan milik Anda.',
+            'items.*.spb_detail_id.exists' => 'Detail pengiriman tidak ditemukan atau bukan milik Anda.',
             'items.*.jumlah_dikirim.required' => 'Jumlah dikirim wajib diisi.',
             'items.*.jumlah_dikirim.integer' => 'Jumlah dikirim harus berupa angka.',
             'items.*.jumlah_dikirim.min' => 'Jumlah dikirim tidak boleh negatif.',

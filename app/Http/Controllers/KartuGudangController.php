@@ -87,11 +87,16 @@ class KartuGudangController extends Controller
 
     public function store(StoreKartuGudangRequest $request, int|string $barangId): RedirectResponse
     {
+        $barang = Barang::query()
+            ->where('user_id', auth()->id())
+            ->findOrFail($barangId);
+
         try {
             DB::beginTransaction();
 
-            $barang = Barang::findOrFail($barangId);
-            $lastKartu = KartuGudang::where('barang_id', $barangId)
+            $lastKartu = KartuGudang::query()
+                ->where('user_id', auth()->id())
+                ->where('barang_id', $barang->id)
                 ->latest()
                 ->first();
 
