@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Admin\RegisteredAdminController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\NewPasswordController;
@@ -43,17 +42,6 @@ Route::middleware('guest')->group(function () {
         NewPasswordController::class,
         'store',
     ])->name('password.store');
-
-    Route::get('login/superadmin', [
-        RegisteredAdminController::class,
-        'create',
-    ])->name('superadmin.login');
-
-    Route::post('login/superadmin', [
-        RegisteredAdminController::class,
-        'store',
-    ])->name('superadmin.store');
-
 });
 
 Route::middleware('auth')->group(function () {

@@ -2,15 +2,16 @@
 
 @section('page-title', 'Login Admin | TRANSDIGITAL - Pengelolaan Administrasi dan Transaksi Bisnis')
 @section('auth-title', 'Masuk ke Admin')
-@section('auth-subtitle', 'Selamat datang kembali! Silakan login untuk melanjutkan.')
+@section('auth-subtitle', 'Khusus Superadmin. Silakan masuk untuk mengelola sistem.')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/login.css') }}" />
 @endpush
 
 @section('auth-content')
-    <form method="POST" action="{{ route('superadmin.store') }}" class="auth-form">
+    <form method="POST" action="{{ route('admin.login.store') }}" class="auth-form">
         @csrf
+
         <div class="form-group">
             <label for="email">Alamat Email</label>
             <input id="email" type="email" name="email" placeholder="contoh@email.com" value="{{ old('email') }}"
@@ -26,12 +27,18 @@
                 </span>
             </div>
         </div>
+
         <div class="cf-turnstile" data-sitekey="{{ config('services.turnstile.site_key') }}" data-theme="light"
             data-size="normal" data-callback="onTurnstileSuccess" data-error-callback="onTurnstileError"
             data-expired-callback="onTurnstileExpired"></div>
         <div id="turnstile-error" class="alert danger" style="display: none; margin-top: 10px;" role="alert"></div>
-        <input type="hidden" name="role" value="superadmin">
+
         <button id="btn-submit" type="submit" class="btn-primary">Masuk</button>
+
+        <p class="register-text">
+            Bukan admin?
+            <a href="{{ route('login') }}">Masuk sebagai pengguna</a>
+        </p>
     </form>
 @endsection
 

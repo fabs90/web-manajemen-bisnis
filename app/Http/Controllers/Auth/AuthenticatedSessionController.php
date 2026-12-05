@@ -34,10 +34,6 @@ class AuthenticatedSessionController extends Controller
         $user = Auth::user();
 
         switch ($user->role) {
-            case 'superadmin':
-                return redirect()->intended(
-                    route('superadmin.index', absolute: false),
-                );
             case 'ukm':
             case 'nelayan':
             case 'koperasi':
@@ -46,9 +42,6 @@ class AuthenticatedSessionController extends Controller
                         route('dashboard', absolute: false),
                     );
                 } else {
-                    // Auth::guard("web")->logout();
-                    // $request->session()->invalidate();
-                    // $request->session()->regenerateToken();
                     $plainOtp = (string) random_int(100000, 999999);
                     $user->otp = hash('sha256', $plainOtp);
                     $user->otp_expires_at = Carbon::now('Asia/Makassar')->addMinutes(10);
@@ -66,9 +59,6 @@ class AuthenticatedSessionController extends Controller
                             'Silakan masukkan kode OTP yang telah kami kirim ke email Anda.',
                         );
                 }
-            // return redirect()->intended(
-            //     route("dashboard", absolute: false),
-            // );
             default:
                 return redirect()->intended(
                     route('dashboard', absolute: false),

@@ -50,10 +50,13 @@
                     <div class="form-group mb-3">
                         <label for="role">Role <span class="text-danger">*</span></label>
                         <select class="form-select @error('role') is-invalid @enderror" id="role" name="role" required>
-                            <option value="ukm" {{ old('role', $user->role) == 'ukm' ? 'selected' : '' }}>UKM</option>
-                            <option value="nelayan" {{ old('role', $user->role) == 'nelayan' ? 'selected' : '' }}>Nelayan</option>
-                            <option value="koperasi" {{ old('role', $user->role) == 'koperasi' ? 'selected' : '' }}>Koperasi</option>
-                            <option value="superadmin" {{ old('role', $user->role) == 'superadmin' ? 'selected' : '' }}>Superadmin</option>
+                            @if ($user->role === 'superadmin')
+                                <option value="superadmin" selected>Superadmin</option>
+                            @else
+                                <option value="ukm" {{ old('role', $user->role) == 'ukm' ? 'selected' : '' }}>UKM</option>
+                                <option value="nelayan" {{ old('role', $user->role) == 'nelayan' ? 'selected' : '' }}>Nelayan</option>
+                                <option value="koperasi" {{ old('role', $user->role) == 'koperasi' ? 'selected' : '' }}>Koperasi</option>
+                            @endif
                         </select>
                         @error('role')
                             <div class="invalid-feedback">{{ $message }}</div>

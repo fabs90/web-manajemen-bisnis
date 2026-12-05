@@ -33,10 +33,10 @@ class RegisterRequest extends FormRequest
                 'lowercase',
                 'email',
                 'max:255',
-                'unique:' . User::class,
+                'unique:'.User::class,
             ],
             'password' => ['required', 'confirmed', Password::defaults()],
-            'role' => ['required', 'in:ukm,nelayan,koperasi,superadmin'],
+            'role' => ['required', 'in:ukm,nelayan,koperasi'],
             'cf-turnstile-response' => ['required', new Turnstile],
         ];
     }
@@ -58,6 +58,7 @@ class RegisterRequest extends FormRequest
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             'role.required' => 'Silakan pilih jenis akun.',
             'role.in' => 'Jenis akun yang dipilih tidak valid.',
+            'cf-turnstile-response.required' => 'Anti-bot verification wajib diisi.',
         ];
     }
 }

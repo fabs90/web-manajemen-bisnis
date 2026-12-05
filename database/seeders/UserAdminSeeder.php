@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class UserAdminSeeder extends Seeder
 {
@@ -12,22 +13,15 @@ class UserAdminSeeder extends Seeder
      */
     public function run(): void
     {
-        // Admin
-        User::factory()->create([
-            'name' => 'Admin',
-            'email' => 'admin@example.com',
-            'password' => bcrypt('password'),
-            'role' => 'superadmin',
-            'is_verified' => true,
-        ]);
-
-        // UKM
-        User::factory()->create([
-            'name' => 'umkmnusantara',
-            'email' => 'umkmnusantara@example.com',
-            'password' => bcrypt('umkmnusantara'),
-            'role' => 'ukm',
-            'is_verified' => true,
-        ]);
+        User::query()->updateOrCreate(
+            ['email' => 'admin@example.com'],
+            [
+                'name' => 'Admin',
+                'password' => Hash::make('password'),
+                'role' => 'superadmin',
+                'is_verified' => true,
+                'email_verified_at' => now(),
+            ],
+        );
     }
 }

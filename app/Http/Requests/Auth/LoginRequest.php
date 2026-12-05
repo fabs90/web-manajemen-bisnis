@@ -75,6 +75,32 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $user = Auth::user();
+
+        if ($user && $user->isAdmin()) {
+            Auth::guard('web')->logout();
+            $this->session()->invalidate();
+            $this->session()->regenerateToken();
+
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'email' => 'Akun admin harus masuk melalui halaman login admin.',
+            ]);
+        }
+
+        if ($user && $user->role !== $this->string('role')->toString()) {
+            Auth::guard('web')->logout();
+            $this->session()->invalidate();
+            $this->session()->regenerateToken();
+
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'role' => 'Jenis akun yang dipilih tidak sesuai dengan akun Anda.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

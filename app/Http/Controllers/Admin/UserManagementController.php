@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\AgendaJanjiTemu;
 use App\Models\AgendaPerjalanan;
 use App\Models\Barang;
@@ -21,7 +22,7 @@ use App\Models\SPP\SuratPesananPembelian;
 use App\Models\SPP\SuratPesananPenjualan;
 use App\Models\SuratUndanganRapat;
 use App\Models\User;
-use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 
 class UserManagementController extends Controller
@@ -63,26 +64,18 @@ class UserManagementController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(UpdateUserRequest $request, string $id): RedirectResponse
     {
-        $user = User::findOrFail($id);
-
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,'.$user->id,
-            'role' => 'required|in:superadmin,ukm,nelayan,koperasi',
-            'is_verified' => 'required|boolean',
-            'nomor_telepon' => 'nullable|string|max:25',
-            'alamat' => 'nullable|string',
-        ]);
+        $user = User::query()->findOrFail($id);
+        $validated = $request->validated();
 
         $user->update([
-            'name' => $request->name,
-            'email' => $request->email,
-            'role' => $request->role,
-            'is_verified' => $request->is_verified,
-            'nomor_telepon' => $request->nomor_telepon,
-            'alamat' => $request->alamat,
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'role' => $validated['role'],
+            'is_verified' => $validated['is_verified'],
+            'nomor_telepon' => $validated['nomor_telepon'] ?? null,
+            'alamat' => $validated['alamat'] ?? null,
         ]);
 
         return redirect()->route('superadmin.user-management.index')->with('success', 'User berhasil diperbarui.');
