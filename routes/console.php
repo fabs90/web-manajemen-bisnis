@@ -14,3 +14,8 @@ Schedule::command('logs:delete-old')
     ->at('02:00')
     ->withoutOverlapping()
     ->runInBackground();
+
+Schedule::command('telegram:daily-summary')
+    ->dailyAt('20:00')
+    ->withoutOverlapping()
+    ->runInBackground();

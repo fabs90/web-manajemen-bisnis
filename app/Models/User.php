@@ -22,8 +22,6 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role',
-        'is_verified',
         'alamat',
         'nomor_telepon',
         'logo_perusahaan',
@@ -33,6 +31,11 @@ class User extends Authenticatable
         'is_printer_enabled',
         'printer_store_name',
         'nama_pimpinan',
+    ];
+
+    protected $guarded = [
+        'role',
+        'is_verified',
     ];
 
     /**

@@ -9,9 +9,12 @@ use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\KartuGudang;
 use App\Models\Pelanggan;
+use App\Rules\AccountingAmount;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 class NeracaAwalController extends Controller
@@ -61,28 +64,38 @@ class NeracaAwalController extends Controller
     {
         $validated = $request->validated();
         $userId = Auth::id();
+        $scale = AccountingAmount::SCALE;
         DB::beginTransaction();
 
         try {
             // 1. Ambil Akun-Akun yang diperlukan
             $accounts = Account::where('user_id', $userId)->get()->keyBy('code');
 
-            // 2. Hitung total hutang & piutang
-            $totalHutang = collect($validated['hutang'] ?? [])->sum('jumlah');
-            $totalPiutang = collect($validated['piutang'] ?? [])->sum('jumlah');
+            // 2. Hitung total hutang & piutang dengan presisi desimal tetap
+            $kas = AccountingAmount::normalize($validated['kas']);
+            $tanahBangunan = AccountingAmount::normalize($validated['tanah_bangunan'] ?? 0);
+            $kendaraan = AccountingAmount::normalize($validated['kendaraan'] ?? 0);
+            $meubelPeralatan = AccountingAmount::normalize($validated['meubel_peralatan'] ?? 0);
 
-            $totalPersediaan = $request->calculatedTotalPersediaan();
+            $totalHutang = '0.00';
+            foreach ($validated['hutang'] ?? [] as $h) {
+                $totalHutang = bcadd($totalHutang, AccountingAmount::normalize($h['jumlah']), $scale);
+            }
 
-            $totalDebit = collect([
-                $validated['kas'],
-                $totalPiutang,
-                $totalPersediaan,
-                $validated['tanah_bangunan'] ?? 0,
-                $validated['kendaraan'] ?? 0,
-                $validated['meubel_peralatan'] ?? 0,
-            ])->sum();
+            $totalPiutang = '0.00';
+            foreach ($validated['piutang'] ?? [] as $p) {
+                $totalPiutang = bcadd($totalPiutang, AccountingAmount::normalize($p['jumlah']), $scale);
+            }
 
-            $modal = $totalDebit - $totalHutang;
+            // 3. Hitung total persediaan langsung dari database via NeracaAwalRequest (abaikan input client)
+            $totalPersediaan = $request->calculatedTotalPersediaanDecimal();
+
+            $totalDebit = '0.00';
+            foreach ([$kas, $totalPiutang, $totalPersediaan, $tanahBangunan, $kendaraan, $meubelPeralatan] as $component) {
+                $totalDebit = bcadd($totalDebit, $component, $scale);
+            }
+
+            $modal = bcsub($totalDebit, $totalHutang, $scale);
 
             // 3. Simpan Header Jurnal
             $entry = JournalEntry::create([
@@ -96,29 +109,30 @@ class NeracaAwalController extends Controller
             // 4. Simpan Detail Jurnal (Journal Items)
 
             // A. Kas Utama (1101)
-            if ($validated['kas'] > 0) {
-                $accounts['1101']->update(['opening_balance' => $validated['kas']]);
+            if (bccomp($kas, '0.00', $scale) > 0) {
+                $accounts['1101']->update(['opening_balance' => $kas]);
                 JournalItem::create([
                     'user_id' => $userId,
                     'journal_entry_id' => $entry->id,
                     'account_id' => $accounts['1101']->id,
-                    'debit' => $validated['kas'],
+                    'debit' => $kas,
                     'credit' => 0,
                 ]);
             }
 
             // B. Piutang Usaha (1104) - Per Pelanggan
-            if (! empty($validated['piutang']) && ! $request->has('tidak_ada_piutang')) {
+            if (! empty($validated['piutang']) && ! $request->boolean('tidak_ada_piutang')) {
                 $accounts['1104']->update(['opening_balance' => $totalPiutang]);
                 foreach ($validated['piutang'] as $p) {
-                    if ($p['jumlah'] > 0) {
+                    $jumlahPiutang = AccountingAmount::normalize($p['jumlah']);
+                    if (bccomp($jumlahPiutang, '0.00', $scale) > 0) {
                         JournalItem::create([
                             'user_id' => $userId,
                             'journal_entry_id' => $entry->id,
                             'account_id' => $accounts['1104']->id,
                             'sub_ledger_type' => Pelanggan::class,
                             'sub_ledger_id' => $p['nama'], // 'nama' di form adalah ID pelanggan
-                            'debit' => $p['jumlah'],
+                            'debit' => $jumlahPiutang,
                             'credit' => 0,
                         ]);
                     }
@@ -126,7 +140,7 @@ class NeracaAwalController extends Controller
             }
 
             // C. Persediaan Barang Dagang (1105)
-            if ($totalPersediaan > 0) {
+            if (bccomp($totalPersediaan, '0.00', $scale) > 0) {
                 $accounts['1105']->update(['opening_balance' => $totalPersediaan]);
                 JournalItem::create([
                     'user_id' => $userId,
@@ -146,29 +160,30 @@ class NeracaAwalController extends Controller
 
             // D. Aset Tetap
             $fixedAssets = [
-                '1203' => 'tanah_bangunan',
-                '1202' => 'kendaraan',
-                '1201' => 'meubel_peralatan',
+                '1203' => $tanahBangunan,
+                '1202' => $kendaraan,
+                '1201' => $meubelPeralatan,
             ];
 
-            foreach ($fixedAssets as $code => $field) {
-                if (($validated[$field] ?? 0) > 0) {
-                    $accounts[$code]->update(['opening_balance' => $validated[$field]]);
+            foreach ($fixedAssets as $code => $amount) {
+                if (bccomp($amount, '0.00', $scale) > 0) {
+                    $accounts[$code]->update(['opening_balance' => $amount]);
                     JournalItem::create([
                         'user_id' => $userId,
                         'journal_entry_id' => $entry->id,
                         'account_id' => $accounts[$code]->id,
-                        'debit' => $validated[$field],
+                        'debit' => $amount,
                         'credit' => 0,
                     ]);
                 }
             }
 
             // E. Utang Usaha (2101) - Per Pelanggan/Supplier
-            if (! empty($validated['hutang']) && ! $request->has('tidak_ada_hutang')) {
+            if (! empty($validated['hutang']) && ! $request->boolean('tidak_ada_hutang')) {
                 $accounts['2101']->update(['opening_balance' => $totalHutang]);
                 foreach ($validated['hutang'] as $h) {
-                    if ($h['jumlah'] > 0) {
+                    $jumlahHutang = AccountingAmount::normalize($h['jumlah']);
+                    if (bccomp($jumlahHutang, '0.00', $scale) > 0) {
                         JournalItem::create([
                             'user_id' => $userId,
                             'journal_entry_id' => $entry->id,
@@ -176,14 +191,14 @@ class NeracaAwalController extends Controller
                             'sub_ledger_type' => Pelanggan::class,
                             'sub_ledger_id' => $h['nama'],
                             'debit' => 0,
-                            'credit' => $h['jumlah'],
+                            'credit' => $jumlahHutang,
                         ]);
                     }
                 }
             }
 
             // F. Modal Pemilik (3100)
-            if ($modal > 0) {
+            if (bccomp($modal, '0.00', $scale) > 0) {
                 $accounts['3100']->update(['opening_balance' => $modal]);
                 JournalItem::create([
                     'user_id' => $userId,
@@ -201,12 +216,42 @@ class NeracaAwalController extends Controller
                 ->with('success', 'Neraca Awal berhasil disimpan ke jurnal.');
         } catch (Throwable $e) {
             DB::rollBack();
-            Log::error('Error saving Neraca Awal: '.$e->getMessage());
+            $correlationId = (string) Str::uuid();
+
+            Log::error('Error saving Neraca Awal', [
+                'correlation_id' => $correlationId,
+                'user_id' => $userId,
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
+            if ($e instanceof QueryException && (string) $e->getCode() === '22003') {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => AccountingAmount::OUT_OF_RANGE_MESSAGE,
+                        'correlation_id' => $correlationId,
+                    ], 422);
+                }
+
+                return redirect()
+                    ->route('laporan-keuangan.neraca-awal.create')
+                    ->withInput()
+                    ->withErrors(['neraca_awal' => AccountingAmount::OUT_OF_RANGE_MESSAGE]);
+            }
+
+            $safeMessage = 'Gagal menyimpan neraca awal. Silakan coba lagi.';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $safeMessage,
+                    'correlation_id' => $correlationId,
+                ], 500);
+            }
 
             return redirect()
                 ->route('laporan-keuangan.neraca-awal.create')
                 ->withInput()
-                ->withErrors('Gagal menyimpan: '.$e->getMessage());
+                ->withErrors(['neraca_awal' => $safeMessage.' (Ref: '.$correlationId.')']);
         }
     }
 
@@ -244,11 +289,28 @@ class NeracaAwalController extends Controller
                 ->with('success', 'Neraca Awal berhasil dihapus.');
         } catch (Throwable $e) {
             DB::rollBack();
-            Log::error('Error deleting Neraca Awal: '.$e->getMessage());
+            $correlationId = (string) Str::uuid();
+
+            Log::error('Error deleting Neraca Awal', [
+                'correlation_id' => $correlationId,
+                'user_id' => $userId,
+                'journal_entry_id' => $entry->id,
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
+            $safeMessage = 'Gagal menghapus neraca awal. Silakan coba lagi.';
+
+            if (request()->expectsJson()) {
+                return response()->json([
+                    'message' => $safeMessage,
+                    'correlation_id' => $correlationId,
+                ], 500);
+            }
 
             return redirect()
                 ->route('laporan-keuangan.neraca-awal.index')
-                ->withErrors('Gagal menghapus: '.$e->getMessage());
+                ->withErrors(['neraca_awal' => $safeMessage.' (Ref: '.$correlationId.')']);
         }
     }
 }

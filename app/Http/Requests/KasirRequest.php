@@ -35,6 +35,9 @@ class KasirRequest extends FormRequest
     }
 
     /**
+     * Mengambil hasil perhitungan resmi dari server (subtotal, diskon_total, grand_total).
+     * Dipakai oleh KasirController::store() dan KasirController::update() agar tidak percaya input client.
+     *
      * @return array{subtotal: float, diskon_total: float, grand_total: float}
      */
     public function calculatedTotals(): array
@@ -43,10 +46,15 @@ class KasirRequest extends FormRequest
     }
 
     /**
-     * Prepare the data for validation.
+     * Alur 1 (Sebelum rules dijalankan):
+     * - Simpan sementara nilai grand_total & diskon_total mentah dari client (jika ada) untuk dicek di after().
+     * - Hitung ulang total transaksi resmi dari database melalui calculateServerTotals().
+     * - Timpa nilai grand_total, diskon_total, uang_bayar (untuk non-tunai), dan uang_kembalian dengan hasil server
+     *   agar validasi rules() (seperti gte:grand_total) memakai angka asli dari database.
      */
     protected function prepareForValidation(): void
     {
+        // Simpan input mentah dari client jika disisipkan secara manual (misalnya lewat DevTools / Burp Suite)
         $this->clientGrandTotal = $this->filled('grand_total')
             ? $this->parseNominal($this->input('grand_total'))
             : null;
@@ -55,6 +63,7 @@ class KasirRequest extends FormRequest
             ? $this->parseNominal($this->input('diskon_total'))
             : null;
 
+        // Hitung ulang subtotal, diskon, dan grand total resmi dari database
         $this->calculatedTotals = $this->calculateServerTotals();
         $grandTotal = $this->calculatedTotals['grand_total'];
         $diskonTotal = $this->calculatedTotals['diskon_total'];
@@ -62,6 +71,7 @@ class KasirRequest extends FormRequest
         $isNonTunai = $this->isNonTunaiPayment();
 
         if ($isNonTunai) {
+            // Non-tunai (QRIS / Transfer): uang bayar dipaksa lunas sesuai grand_total server & kembalian selalu 0
             $this->merge([
                 'grand_total' => $grandTotal,
                 'diskon_total' => $diskonTotal,
@@ -69,6 +79,7 @@ class KasirRequest extends FormRequest
                 'uang_kembalian' => 0.0,
             ]);
         } else {
+            // Tunai: uang bayar di-parse dari format Rupiah, kembalian dihitung di server (uang_bayar - grand_total)
             $uangBayar = $this->filled('uang_bayar')
                 ? $this->parseNominal($this->input('uang_bayar'))
                 : null;
@@ -82,6 +93,9 @@ class KasirRequest extends FormRequest
         }
     }
 
+    /**
+     * Mengecek apakah jenis pembayaran yang dipilih termasuk non-tunai (Transfer Bank / QRIS).
+     */
     private function isNonTunaiPayment(): bool
     {
         $jenisPembayaran = $this->filled('jenis_pembayaran_id')
@@ -93,6 +107,11 @@ class KasirRequest extends FormRequest
     }
 
     /**
+     * Inti perhitungan server-side untuk transaksi Kasir.
+     * Sumber data:
+     * - Harga jual diambil langsung dari tabel `barang` milik user yang login.
+     * - Aturan diskon diambil langsung dari tabel `paket_diskons` milik user yang login.
+     *
      * @return array{subtotal: float, diskon_total: float, grand_total: float}
      */
     private function calculateServerTotals(): array
@@ -109,6 +128,7 @@ class KasirRequest extends FormRequest
             ];
         }
 
+        // Ambil semua barang milik user yang dipilih di keranjang
         $numericBarangIds = array_values(array_unique(array_filter(
             $barangIds,
             static fn (mixed $id): bool => is_numeric($id)
@@ -119,6 +139,7 @@ class KasirRequest extends FormRequest
             ->get()
             ->keyBy('id');
 
+        // 1. Hitung subtotal dari harga_jual_per_unit * qty setiap baris keranjang
         $subtotal = 0.0;
         $items = [];
 
@@ -149,6 +170,7 @@ class KasirRequest extends FormRequest
             ];
         }
 
+        // 2. Hitung diskon berdasarkan paket_diskon_id dari database (jika dipilih & memenuhi minimal pembelian)
         $diskonTotal = 0.0;
         if ($this->filled('paket_diskon_id') && is_numeric($this->input('paket_diskon_id'))) {
             $paketDiskon = PaketDiskon::where('id', (int) $this->input('paket_diskon_id'))
@@ -157,6 +179,7 @@ class KasirRequest extends FormRequest
 
             if ($paketDiskon && $subtotal >= (float) $paketDiskon->minimal_pembelian) {
                 if ($paketDiskon->barang_id) {
+                    // Diskon khusus untuk 1 barang tertentu
                     foreach ($items as $item) {
                         if ($item['barang_id'] === (int) $paketDiskon->barang_id) {
                             if ($paketDiskon->jenis_diskon === 'persentase') {
@@ -167,6 +190,7 @@ class KasirRequest extends FormRequest
                         }
                     }
                 } else {
+                    // Diskon global untuk seluruh keranjang
                     if ($paketDiskon->jenis_diskon === 'persentase') {
                         $diskonTotal = ($subtotal * (float) $paketDiskon->nilai_diskon) / 100;
                     } else {
@@ -176,6 +200,7 @@ class KasirRequest extends FormRequest
             }
         }
 
+        // 3. Pastikan diskon tidak melebihi subtotal dan grand_total tidak minus
         if ($diskonTotal > $subtotal) {
             $diskonTotal = $subtotal;
         }
@@ -190,6 +215,9 @@ class KasirRequest extends FormRequest
         ];
     }
 
+    /**
+     * Mengubah format angka Rupiah (contoh: "Rp 50.000" atau "50.000") menjadi float (50000.0).
+     */
     private function parseNominal(mixed $value): float
     {
         if (is_int($value) || is_float($value)) {
@@ -201,6 +229,7 @@ class KasirRequest extends FormRequest
             return 0.0;
         }
 
+        // Tangani format pemisah ribuan Indonesia (contoh: "50.000" atau "1.500.000") agar tidak dianggap desimal
         if (preg_match('/^\d{1,3}(\.\d{3})+$/', $stringValue) === 1) {
             return (float) str_replace('.', '', $stringValue);
         }
@@ -213,7 +242,9 @@ class KasirRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * Alur 2 (Validasi aturan field):
+     * - Pastikan barang & paket diskon valid dan milik user yang login.
+     * - Untuk pembayaran tunai, uang_bayar wajib >= grand_total hasil hitungan server.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -242,12 +273,17 @@ class KasirRequest extends FormRequest
     }
 
     /**
+     * Alur 3 (Deteksi manipulasi setelah rules() lolos):
+     * Jika client tetap mengirimkan parameter grand_total atau diskon_total secara manual
+     * dan nilainya berbeda dari hasil hitungan server, tolak request dengan error validasi.
+     *
      * @return array<int, callable(Validator): void>
      */
     public function after(): array
     {
         return [
             function (Validator $validator): void {
+                // Lewati pengecekan tampering jika sudah ada error validasi dasar (misal barang tidak valid)
                 if ($validator->errors()->isNotEmpty()) {
                     return;
                 }

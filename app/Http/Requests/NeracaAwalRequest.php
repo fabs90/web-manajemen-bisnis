@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Barang;
+use App\Rules\AccountingAmount;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,6 +19,10 @@ class NeracaAwalRequest extends FormRequest
         return true;
     }
 
+    /**
+     * Menghitung total nilai persediaan langsung di server dari tabel `barang` + `kartu_gudang`.
+     * Dipakai oleh after() untuk deteksi manipulasi dan oleh NeracaAwalController::store() untuk mencatat jurnal.
+     */
     public function calculatedTotalPersediaan(): float
     {
         $userId = auth()->id();
@@ -27,6 +32,7 @@ class NeracaAwalRequest extends FormRequest
             return 0.0;
         }
 
+        // Ambil hanya ID barang yang valid dan milik user yang login
         $numericBarangIds = array_values(array_unique(array_filter(
             $barangIds,
             static fn (mixed $id): bool => is_numeric($id)
@@ -36,6 +42,7 @@ class NeracaAwalRequest extends FormRequest
             return 0.0;
         }
 
+        // Hitung total persediaan: UKM pakai harga_beli_per_unit * saldo, Nelayan pakai harga_jual_per_unit * saldo
         $userRole = auth()->user()?->role;
         $barangList = Barang::whereIn('id', $numericBarangIds)
             ->where('user_id', $userId)
@@ -47,6 +54,17 @@ class NeracaAwalRequest extends FormRequest
         });
     }
 
+    public function calculatedTotalPersediaanDecimal(): string
+    {
+        $total = $this->calculatedTotalPersediaan();
+
+        if (! is_finite($total)) {
+            return bcadd(AccountingAmount::MAX_VALUE, '1', AccountingAmount::SCALE);
+        }
+
+        return number_format($total, AccountingAmount::SCALE, '.', '');
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -56,7 +74,7 @@ class NeracaAwalRequest extends FormRequest
     {
         return [
             // Aset Lancar
-            'kas' => ['required', 'numeric', 'min:0'],
+            'kas' => ['required', new AccountingAmount],
             'uraian_kas' => ['required', 'string', 'max:255'],
 
             // Piutang (bisa dikosongkan jika checkbox tidak_ada_piutang dicentang)
@@ -72,8 +90,7 @@ class NeracaAwalRequest extends FormRequest
             'piutang.*.jumlah' => [
                 'exclude_if:tidak_ada_piutang,1',
                 'required',
-                'numeric',
-                'min:0',
+                new AccountingAmount,
             ],
             'piutang.*.uraian' => [
                 'exclude_if:tidak_ada_piutang,1',
@@ -100,8 +117,7 @@ class NeracaAwalRequest extends FormRequest
             'hutang.*.jumlah' => [
                 'exclude_if:tidak_ada_hutang,1',
                 'required',
-                'numeric',
-                'min:0',
+                new AccountingAmount,
             ],
             'hutang.*.uraian' => [
                 'exclude_if:tidak_ada_hutang,1',
@@ -122,34 +138,98 @@ class NeracaAwalRequest extends FormRequest
             ],
 
             // Persediaan (opsional dari client; selalu dihitung ulang di server)
-            'total_persediaan' => ['nullable', 'numeric', 'min:0'],
+            'total_persediaan' => ['nullable', new AccountingAmount],
 
             // Aset Tetap
-            'tanah_bangunan' => ['required', 'numeric', 'min:0'],
-            'kendaraan' => ['required', 'numeric', 'min:0'],
-            'meubel_peralatan' => ['required', 'numeric', 'min:0'],
+            'tanah_bangunan' => ['required', new AccountingAmount],
+            'kendaraan' => ['required', new AccountingAmount],
+            'meubel_peralatan' => ['required', new AccountingAmount],
         ];
     }
 
     /**
+     * Deteksi manipulasi hidden field dan validasi batas total saldo sesuai DECIMAL(15, 2)
+     * sebelum controller melakukan perhitungan atau pembaruan database.
+     *
      * @return array<int, callable(Validator): void>
      */
     public function after(): array
     {
         return [
             function (Validator $validator): void {
-                if ($validator->errors()->isNotEmpty() || ! $this->filled('total_persediaan')) {
+                if ($validator->errors()->isNotEmpty()) {
                     return;
                 }
 
-                $clientTotal = (float) $this->input('total_persediaan');
-                $serverTotal = $this->calculatedTotalPersediaan();
+                $scale = AccountingAmount::SCALE;
+                $max = AccountingAmount::MAX_VALUE;
+                $serverPersediaan = $this->calculatedTotalPersediaanDecimal();
 
-                if (abs($clientTotal - $serverTotal) > 0.01) {
-                    $validator->errors()->add(
-                        'total_persediaan',
-                        'Nilai total persediaan tidak sesuai dengan perhitungan sistem.'
-                    );
+                if ($this->filled('total_persediaan')) {
+                    $clientTotal = AccountingAmount::normalize($this->input('total_persediaan'));
+                    $diff = bcsub($clientTotal, $serverPersediaan, $scale);
+                    if (str_starts_with($diff, '-')) {
+                        $diff = substr($diff, 1);
+                    }
+
+                    if (bccomp($diff, '0.01', $scale) > 0) {
+                        $validator->errors()->add(
+                            'total_persediaan',
+                            'Nilai total persediaan tidak sesuai dengan perhitungan sistem.'
+                        );
+
+                        return;
+                    }
+                }
+
+                if (bccomp($serverPersediaan, $max, $scale) > 0) {
+                    $validator->errors()->add('barang_ids', AccountingAmount::OUT_OF_RANGE_MESSAGE);
+
+                    return;
+                }
+
+                $totalPiutang = '0.00';
+                if (! $this->boolean('tidak_ada_piutang') && is_array($this->input('piutang'))) {
+                    foreach ($this->input('piutang') as $item) {
+                        $totalPiutang = bcadd($totalPiutang, AccountingAmount::normalize($item['jumlah']), $scale);
+                    }
+
+                    if (bccomp($totalPiutang, $max, $scale) > 0) {
+                        $validator->errors()->add('piutang', AccountingAmount::OUT_OF_RANGE_MESSAGE);
+
+                        return;
+                    }
+                }
+
+                $totalHutang = '0.00';
+                if (! $this->boolean('tidak_ada_hutang') && is_array($this->input('hutang'))) {
+                    foreach ($this->input('hutang') as $item) {
+                        $totalHutang = bcadd($totalHutang, AccountingAmount::normalize($item['jumlah']), $scale);
+                    }
+
+                    if (bccomp($totalHutang, $max, $scale) > 0) {
+                        $validator->errors()->add('hutang', AccountingAmount::OUT_OF_RANGE_MESSAGE);
+
+                        return;
+                    }
+                }
+
+                $totalDebit = '0.00';
+                foreach ([
+                    AccountingAmount::normalize($this->input('kas')),
+                    $totalPiutang,
+                    $serverPersediaan,
+                    AccountingAmount::normalize($this->input('tanah_bangunan', 0)),
+                    AccountingAmount::normalize($this->input('kendaraan', 0)),
+                    AccountingAmount::normalize($this->input('meubel_peralatan', 0)),
+                ] as $component) {
+                    $totalDebit = bcadd($totalDebit, $component, $scale);
+                }
+
+                $modal = bcsub($totalDebit, $totalHutang, $scale);
+
+                if (bccomp($totalDebit, $max, $scale) > 0 || bccomp($modal, $max, $scale) > 0) {
+                    $validator->errors()->add('kas', AccountingAmount::OUT_OF_RANGE_MESSAGE);
                 }
             },
         ];

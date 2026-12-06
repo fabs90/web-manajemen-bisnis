@@ -43,15 +43,18 @@ class RegisteredUserController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => $validated['role'] ?? 'ukm',
             'is_verified' => false,
-            'remember_token' => Str::random(60),
             'otp' => $hashedOtp,
             'otp_expires_at' => $expiresAt,
             'alamat' => null,
             'nomor_telepon' => null,
             'logo_perusahaan' => null,
         ]);
+
+        $user->role = $validated['role'] ?? 'ukm';
+        $user->is_verified = false;
+        $user->remember_token = Str::random(60);
+        $user->save();
 
         DefaultAccountSeeder::seedForUser($user->id);
 

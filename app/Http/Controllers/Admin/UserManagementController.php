@@ -72,11 +72,13 @@ class UserManagementController extends Controller
         $user->update([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'role' => $validated['role'],
-            'is_verified' => $validated['is_verified'],
             'nomor_telepon' => $validated['nomor_telepon'] ?? null,
             'alamat' => $validated['alamat'] ?? null,
         ]);
+
+        $user->role = $validated['role'];
+        $user->is_verified = $validated['is_verified'];
+        $user->save();
 
         return redirect()->route('superadmin.user-management.index')->with('success', 'User berhasil diperbarui.');
     }
@@ -93,7 +95,8 @@ class UserManagementController extends Controller
             JournalEntry::where('user_id', $id)->delete();
 
             // Setelah itu baru hapus user (sebagian besar tabel lain sudah diset cascade untuk user_id)
-            User::where('id', $id)->delete();
+            $user = User::query()->findOrFail($id);
+            $user->delete();
 
             DB::commit();
 

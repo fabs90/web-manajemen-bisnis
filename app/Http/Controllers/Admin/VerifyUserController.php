@@ -19,13 +19,11 @@ class VerifyUserController extends Controller
     public function verify(Request $request, $id)
     {
         $user = User::findOrFail($id);
-        $user->update([
-            'is_verified' => 1,
-            'email_verified_at' => now(),
-            'otp' => null,
-            'otp_expires_at' => null,
-            'updated_at' => now(),
-        ]);
+        $user->is_verified = true;
+        $user->email_verified_at = now();
+        $user->otp = null;
+        $user->otp_expires_at = null;
+        $user->save();
 
         Log::info('Verify User Success: ', [
             'submitted by' => $request->user()->name.'-'.$request->user()->email,

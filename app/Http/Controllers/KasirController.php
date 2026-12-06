@@ -68,6 +68,7 @@ class KasirController extends Controller
                 throw new \Exception('Akun Kas Utama (1101) atau Pendapatan Penjualan (4101) tidak ditemukan.');
             }
 
+            // Ambil hasil perhitungan resmi dari KasirRequest (sudah dihitung ulang dari DB, bukan dari client)
             $totals = $request->calculatedTotals();
             $grandTotal = $totals['grand_total'];
             $diskonTotal = $totals['diskon_total'];
@@ -325,6 +326,7 @@ class KasirController extends Controller
                 throw new \Exception('Akun Kas Utama (1101) atau Pendapatan Penjualan (4101) tidak ditemukan.');
             }
 
+            // Ambil hasil perhitungan resmi dari KasirRequest (sudah dihitung ulang dari DB, bukan dari client)
             $totals = $request->calculatedTotals();
             $grandTotal = $totals['grand_total'];
             $diskonTotal = $totals['diskon_total'];

@@ -253,6 +253,7 @@
                 currencySymbol: 'Rp ',
                 currencySymbolPlacement: 'p',
                 minimumValue: '0',
+                maximumValue: '9999999999999',
             };
 
             function initRupiahFields() {
