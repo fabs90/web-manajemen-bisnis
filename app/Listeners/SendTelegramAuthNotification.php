@@ -6,7 +6,6 @@ use App\Services\TelegramService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
-use Illuminate\Events\Dispatcher;
 
 class SendTelegramAuthNotification
 {
@@ -59,17 +58,5 @@ class SendTelegramAuthNotification
             ."Waktu: {$time}";
 
         $this->telegramService->notifyAdmin($message);
-    }
-
-    /**
-     * @return array<class-string, string>
-     */
-    public function subscribe(Dispatcher $events): array
-    {
-        return [
-            Registered::class => 'handleRegistered',
-            Login::class => 'handleLogin',
-            Lockout::class => 'handleLockout',
-        ];
     }
 }

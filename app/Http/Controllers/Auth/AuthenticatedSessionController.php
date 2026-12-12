@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\UserVerificationController;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Mail\MailSend;
 use Illuminate\Http\RedirectResponse;
@@ -47,14 +48,25 @@ class AuthenticatedSessionController extends Controller
                         route('dashboard', absolute: false),
                     );
                 } else {
-                    $plainOtp = (string) random_int(100000, 999999);
-                    $user->otp = hash('sha256', $plainOtp);
-                    $user->otp_expires_at = Carbon::now('Asia/Makassar')->addMinutes(10);
-                    $user->save();
+                    $hasActiveOtp = $user->otp !== null
+                        && $user->otp_expires_at !== null
+                        && Carbon::now('Asia/Makassar')->lt(Carbon::parse($user->otp_expires_at, 'Asia/Makassar'));
 
-                    Mail::to($user->email)->send(
-                        new MailSend($plainOtp, $user->name, $user->email),
-                    );
+                    if (! $hasActiveOtp) {
+                        $plainOtp = (string) random_int(100000, 999999);
+                        $user->otp = hash('sha256', $plainOtp);
+                        $user->otp_expires_at = Carbon::now('Asia/Makassar')->addMinutes(30);
+                        $user->save();
+
+                        Mail::to($user->email)->send(
+                            new MailSend(
+                                $plainOtp,
+                                $user->name,
+                                $user->email,
+                                UserVerificationController::verificationLinkFor($user),
+                            ),
+                        );
+                    }
 
                     return redirect()
                         ->route('account-verification.show')

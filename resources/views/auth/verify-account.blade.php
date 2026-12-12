@@ -36,7 +36,7 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('account-verification.store') }}">
+            <form method="POST" action="{{ $verifyAction ?? route('account-verification.store') }}">
                 @csrf
                 <div class="otp-container">
                     @for ($i = 1; $i <= 6; $i++)
@@ -47,7 +47,7 @@
                 <button type="submit" class="btn-primary">Verifikasi</button>
             </form>
 
-            <form method="POST" action="{{ route('account-verification.resend') }}">
+            <form method="POST" action="{{ $resendAction ?? route('account-verification.resend') }}">
                 @csrf
                 <p class="resend-text">
                     Tidak menerima kode?
@@ -55,14 +55,16 @@
                 </p>
             </form>
 
-            <div class="divider">
-                <span>Atau</span>
-            </div>
+            @if ($canResetEmail ?? auth()->check())
+                <div class="divider">
+                    <span>Atau</span>
+                </div>
 
-            <div class="change-email-wrapper">
-                <a href="{{ route('account-verification.reset-email') }}" class="btn-secondary">Salah ketik email? Ubah
-                    Email</a>
-            </div>
+                <div class="change-email-wrapper">
+                    <a href="{{ route('account-verification.reset-email') }}" class="btn-secondary">Salah ketik email? Ubah
+                        Email</a>
+                </div>
+            @endif
         </div>
     </div>
     <script src="{{ asset('js/verify-email.js') }}"></script>

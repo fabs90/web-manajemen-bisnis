@@ -158,35 +158,100 @@
             return parseInt(value.replace(/\./g, '').replace(/,/g, '')) || 0;
         }
 
+        @php
+            $barangItems = $barang->map(fn ($b) => [
+                'id' => $b->id,
+                'nama' => (string) $b->nama,
+                'stok' => number_format($b->getSaldoAkhir(), 0, '.', ''),
+                'harga' => number_format($b->harga_beli_per_unit, 0, '.', ''),
+            ])->values();
+        @endphp
+        const barangItems = @js($barangItems);
+
         let index = 1;
+
+        function createDetailRow(rowIndex) {
+            const row = document.createElement('tr');
+
+            const tdIndex = document.createElement('td');
+            tdIndex.className = 'row-index text-center';
+            tdIndex.textContent = String(rowIndex + 1);
+
+            const tdBarang = document.createElement('td');
+            const select = document.createElement('select');
+            select.name = `detail[${rowIndex}][barang_id]`;
+            select.className = 'form-select barang-select';
+            select.required = true;
+
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = '-- Pilih Barang --';
+            select.appendChild(defaultOpt);
+
+            barangItems.forEach(item => {
+                const option = document.createElement('option');
+                option.value = String(item.id);
+                option.dataset.stok = String(item.stok);
+                option.dataset.harga = String(item.harga);
+                option.dataset.nama = item.nama;
+                option.textContent = item.nama;
+                select.appendChild(option);
+            });
+
+            const hiddenNama = document.createElement('input');
+            hiddenNama.type = 'hidden';
+            hiddenNama.name = `detail[${rowIndex}][nama_barang]`;
+            hiddenNama.className = 'nama-barang';
+
+            tdBarang.append(select, hiddenNama);
+
+            const tdStok = document.createElement('td');
+            const inputStok = document.createElement('input');
+            inputStok.type = 'text';
+            inputStok.className = 'form-control stok';
+            inputStok.readOnly = true;
+            tdStok.appendChild(inputStok);
+
+            const tdQty = document.createElement('td');
+            const inputQty = document.createElement('input');
+            inputQty.type = 'text';
+            inputQty.name = `detail[${rowIndex}][kuantitas]`;
+            inputQty.className = 'form-control qty';
+            inputQty.required = true;
+            tdQty.appendChild(inputQty);
+
+            const tdHarga = document.createElement('td');
+            const inputHarga = document.createElement('input');
+            inputHarga.type = 'text';
+            inputHarga.name = `detail[${rowIndex}][harga]`;
+            inputHarga.className = 'form-control harga';
+            inputHarga.required = true;
+            tdHarga.appendChild(inputHarga);
+
+            const tdTotal = document.createElement('td');
+            const inputTotal = document.createElement('input');
+            inputTotal.type = 'text';
+            inputTotal.name = `detail[${rowIndex}][total]`;
+            inputTotal.className = 'form-control total';
+            inputTotal.readOnly = true;
+            inputTotal.required = true;
+            tdTotal.appendChild(inputTotal);
+
+            const tdAction = document.createElement('td');
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn btn-danger btn-sm remove-row';
+            removeBtn.textContent = '×';
+            tdAction.appendChild(removeBtn);
+
+            row.append(tdIndex, tdBarang, tdStok, tdQty, tdHarga, tdTotal, tdAction);
+            return row;
+        }
 
         // Tambah baris
         document.getElementById('add-row').addEventListener('click', function() {
             let tbody = document.getElementById('tbody-detail');
-            let row = document.createElement('tr');
-
-            row.innerHTML = `
-                <td class="row-index text-center">${index + 1}</td>
-                <td>
-                    <select name="detail[${index}][barang_id]" class="form-select barang-select" required>
-                        <option value="">-- Pilih Barang --</option>
-                        @foreach ($barang as $b)
-                            <option value="{{ $b->id }}"
-                                data-stok="{{ number_format($b->getSaldoAkhir(), 0, '.', '') }}"
-                                data-harga="{{ number_format($b->harga_beli_per_unit, 0, '.', '') }}"
-                                data-nama="{{ $b->nama }}">
-                                {{ $b->nama }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <input type="hidden" name="detail[${index}][nama_barang]" class="nama-barang">
-                </td>
-                <td><input type="text" class="form-control stok" readonly></td>
-                <td><input type="text" name="detail[${index}][kuantitas]" class="form-control qty" required></td>
-                <td><input type="text" name="detail[${index}][harga]" class="form-control harga" required></td>
-                <td><input type="text" name="detail[${index}][total]" class="form-control total" readonly required></td>
-                <td><button type="button" class="btn btn-danger btn-sm remove-row">&times;</button></td>
-            `;
+            let row = createDetailRow(index);
 
             tbody.appendChild(row);
 

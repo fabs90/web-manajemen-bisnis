@@ -176,21 +176,43 @@ document.addEventListener('DOMContentLoaded', function () {
             const qty = parseInt(qtyInput.value) || 1;
             const subtotal = harga * qty;
 
-            const row = `
-                <tr>
-                    <td>
-                        ${nama}
-                        <input type="hidden" name="id_barang_terjual[]" value="${opt.value}">
-                    </td>
-                    <td><input class="form-control qty text-center px-1" name="jumlah_barang_dijual[]" type="number" min="1" value="${qty}"></td>
-                    <td>Rp ${harga.toLocaleString('id-ID')}</td>
-                    <td class="subtotal" data-sub="${subtotal}">
-                        Rp ${subtotal.toLocaleString('id-ID')}
-                    </td>
-                    <td><button type="button" class="btn btn-danger btn-sm hapus">X</button></td>
-                </tr>
-            `;
-            keranjangTable.insertAdjacentHTML('beforeend', row);
+            const tr = document.createElement('tr');
+
+            const tdNama = document.createElement('td');
+            const namaSpan = document.createElement('span');
+            namaSpan.textContent = nama;
+            const hiddenInput = document.createElement('input');
+            hiddenInput.type = 'hidden';
+            hiddenInput.name = 'id_barang_terjual[]';
+            hiddenInput.value = opt.value;
+            tdNama.append(namaSpan, hiddenInput);
+
+            const tdQty = document.createElement('td');
+            const inputQty = document.createElement('input');
+            inputQty.className = 'form-control qty text-center px-1';
+            inputQty.name = 'jumlah_barang_dijual[]';
+            inputQty.type = 'number';
+            inputQty.min = '1';
+            inputQty.value = String(qty);
+            tdQty.appendChild(inputQty);
+
+            const tdHarga = document.createElement('td');
+            tdHarga.textContent = `Rp ${harga.toLocaleString('id-ID')}`;
+
+            const tdSubtotal = document.createElement('td');
+            tdSubtotal.className = 'subtotal';
+            tdSubtotal.dataset.sub = String(subtotal);
+            tdSubtotal.textContent = `Rp ${subtotal.toLocaleString('id-ID')}`;
+
+            const tdAction = document.createElement('td');
+            const btnHapus = document.createElement('button');
+            btnHapus.type = 'button';
+            btnHapus.className = 'btn btn-danger btn-sm hapus';
+            btnHapus.textContent = 'X';
+            tdAction.appendChild(btnHapus);
+
+            tr.append(tdNama, tdQty, tdHarga, tdSubtotal, tdAction);
+            keranjangTable.appendChild(tr);
             hitungTotal();
         });
     }

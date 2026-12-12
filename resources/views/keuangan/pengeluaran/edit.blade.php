@@ -225,29 +225,76 @@
 
             let barangIndex = barangList.querySelectorAll('[data-index]').length;
 
-            const barangTemplate = `
-                <div class="row mb-2 align-items-end" data-index="{index}">
-                    <div class="col-md-5">
-                        <select name="barang_dibeli[{index}]" class="form-control barang-select" required>
-                            <option value="" disabled selected>-- Pilih Barang --</option>
-                            @foreach ($barang as $item)
-                                <option value="{{ $item->id }}" data-harga="{{ $item->harga_beli_per_unit }}">
-                                    {{ $item->nama }} - Rp {{ number_format($item->harga_beli_per_unit, 0, ',', '.') }} - Saldo: {{ $item->getSaldoAkhir() }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <input type="number" name="jumlah_barang_dibeli[{index}]" class="form-control jumlah-input" min="1" value="1" required>
-                    </div>
-                    <div class="col-md-3">
-                        <input type="number" class="form-control subtotal-input" readonly value="0">
-                    </div>
-                    <div class="col-md-2">
-                        <button type="button" class="btn btn-danger btn-sm hapus-barang">x</button>
-                    </div>
-                </div>
-            `;
+            @php
+                $barangItems = $barang->map(fn ($item) => [
+                    'id' => $item->id,
+                    'nama' => (string) $item->nama,
+                    'harga_beli_per_unit' => (float) $item->harga_beli_per_unit,
+                    'harga_formatted' => number_format($item->harga_beli_per_unit, 0, ',', '.'),
+                    'saldo_akhir' => $item->getSaldoAkhir(),
+                ])->values();
+            @endphp
+            const barangItems = @js($barangItems);
+
+            function createBarangRow(index) {
+                const row = document.createElement('div');
+                row.className = 'row mb-2 align-items-end';
+                row.dataset.index = String(index);
+
+                const colBarang = document.createElement('div');
+                colBarang.className = 'col-md-5';
+                const select = document.createElement('select');
+                select.name = `barang_dibeli[${index}]`;
+                select.className = 'form-control barang-select';
+                select.required = true;
+
+                const defaultOption = document.createElement('option');
+                defaultOption.value = '';
+                defaultOption.disabled = true;
+                defaultOption.selected = true;
+                defaultOption.textContent = '-- Pilih Barang --';
+                select.appendChild(defaultOption);
+
+                barangItems.forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = String(item.id);
+                    option.dataset.harga = String(item.harga_beli_per_unit);
+                    option.textContent = `${item.nama} - Rp ${item.harga_formatted} - Saldo: ${item.saldo_akhir}`;
+                    select.appendChild(option);
+                });
+                colBarang.appendChild(select);
+
+                const colJumlah = document.createElement('div');
+                colJumlah.className = 'col-md-2';
+                const inputJumlah = document.createElement('input');
+                inputJumlah.type = 'number';
+                inputJumlah.name = `jumlah_barang_dibeli[${index}]`;
+                inputJumlah.className = 'form-control jumlah-input';
+                inputJumlah.min = '1';
+                inputJumlah.value = '1';
+                inputJumlah.required = true;
+                colJumlah.appendChild(inputJumlah);
+
+                const colSubtotal = document.createElement('div');
+                colSubtotal.className = 'col-md-3';
+                const inputSubtotal = document.createElement('input');
+                inputSubtotal.type = 'number';
+                inputSubtotal.className = 'form-control subtotal-input';
+                inputSubtotal.readOnly = true;
+                inputSubtotal.value = '0';
+                colSubtotal.appendChild(inputSubtotal);
+
+                const colHapus = document.createElement('div');
+                colHapus.className = 'col-md-2';
+                const hapusBtn = document.createElement('button');
+                hapusBtn.type = 'button';
+                hapusBtn.className = 'btn btn-danger btn-sm hapus-barang';
+                hapusBtn.textContent = 'x';
+                colHapus.appendChild(hapusBtn);
+
+                row.append(colBarang, colJumlah, colSubtotal, colHapus);
+                return row;
+            }
 
             function parseRupiah(value) {
                 if (!value) return 0;
@@ -292,8 +339,8 @@
             }
 
             function addBarangRow() {
-                const rowHtml = barangTemplate.replace(/{index}/g, barangIndex++);
-                barangList.insertAdjacentHTML('beforeend', rowHtml);
+                const row = createBarangRow(barangIndex++);
+                barangList.appendChild(row);
             }
 
             function updateTotal() {

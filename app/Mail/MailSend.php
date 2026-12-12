@@ -12,20 +12,23 @@ class MailSend extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public $otp;
+    public string $otp;
 
-    public $name;
+    public string $name;
 
-    public $email;
+    public string $email;
+
+    public ?string $verificationUrl;
 
     /**
      * Create a new message instance.
      */
-    public function __construct($otp, $name, $email)
+    public function __construct(string $otp, string $name, string $email, ?string $verificationUrl = null)
     {
         $this->otp = $otp;
         $this->name = $name;
         $this->email = $email;
+        $this->verificationUrl = $verificationUrl;
     }
 
     /**
@@ -47,6 +50,7 @@ class MailSend extends Mailable
                 'otp' => $this->otp,
                 'name' => $this->name,
                 'email' => $this->email,
+                'verificationUrl' => $this->verificationUrl,
             ],
         );
     }

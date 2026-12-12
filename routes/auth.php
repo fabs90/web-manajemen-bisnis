@@ -14,7 +14,7 @@ Route::middleware('guest')->group(function () {
         'register',
     );
 
-    Route::post('register', [RegisteredUserController::class, 'store']);
+    Route::post('register', [RegisteredUserController::class, 'store'])->middleware('throttle:register');
 
     Route::get('login', [
         AuthenticatedSessionController::class,
@@ -42,6 +42,23 @@ Route::middleware('guest')->group(function () {
         NewPasswordController::class,
         'store',
     ])->name('password.store');
+});
+
+Route::middleware('signed')->group(function () {
+    Route::get('account-verification/verify/{user}/{hash}', [
+        UserVerificationController::class,
+        'showFromLink',
+    ])->name('account-verification.link.show');
+
+    Route::post('account-verification/verify/{user}/{hash}', [
+        UserVerificationController::class,
+        'verifyFromLink',
+    ])->middleware('throttle:10,1')->name('account-verification.link.store');
+
+    Route::post('account-verification/verify/{user}/{hash}/resend', [
+        UserVerificationController::class,
+        'resendFromLink',
+    ])->middleware('throttle:5,1')->name('account-verification.link.resend');
 });
 
 Route::middleware('auth')->group(function () {

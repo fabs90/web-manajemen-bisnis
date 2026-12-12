@@ -19,7 +19,21 @@
             </span>
         </div>
 
-        <p>Kode ini akan kadaluarsa dalam <strong>30 menit</strong>.</p>
+        @if (! empty($verificationUrl))
+            <div style="text-align: center; margin: 24px 0;">
+                <a href="{{ $verificationUrl }}"
+                    style="display: inline-block; background-color: #2563eb; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 24px; border-radius: 8px;">
+                    Buka Halaman Verifikasi OTP
+                </a>
+            </div>
+
+            <p style="font-size: 13px; color: #4b5563; word-break: break-all;">
+                Jika tombol di atas tidak berfungsi, salin dan buka tautan berikut di browser Anda:<br>
+                <a href="{{ $verificationUrl }}" style="color: #2563eb;">{{ $verificationUrl }}</a>
+            </p>
+        @endif
+
+        <p>Kode dan tautan ini akan kadaluarsa dalam <strong>30 menit</strong>.</p>
 
         <p>Jika Anda tidak meminta kode ini, abaikan saja email ini.</p>
 

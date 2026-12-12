@@ -1,8 +1,5 @@
 <?php
 
-use App\Telegram\Commands\HelpCommand;
-use App\Telegram\Commands\StartCommand;
-
 return [
     /*
     |--------------------------------------------------------------------------
@@ -35,8 +32,6 @@ return [
         'mybot' => [
             'token' => env('TELEGRAM_BOT_TOKEN', 'YOUR-BOT-TOKEN'),
             'certificate_path' => env('TELEGRAM_CERTIFICATE_PATH', 'YOUR-CERTIFICATE-PATH'),
-            'webhook_url' => env('TELEGRAM_WEBHOOK_URL', ''),
-            'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET', ''),
             /*
              * @see https://core.telegram.org/bots/api#update
              */
@@ -133,10 +128,7 @@ return [
     | will respond with a list of available commands and description.
     |
     */
-    'commands' => [
-        StartCommand::class,
-        HelpCommand::class,
-    ],
+    'commands' => [],
 
     /*
     |--------------------------------------------------------------------------

@@ -28,6 +28,7 @@ it('dispatches telegram notification on user registration', function () {
 
     event(new Registered($user));
 
+    Queue::assertPushed(SendTelegramNotificationJob::class, 1);
     Queue::assertPushed(SendTelegramNotificationJob::class, function (SendTelegramNotificationJob $job) use ($user) {
         return $job->chatId === '123456789'
             && str_contains($job->message, '[Registrasi User Baru]')
@@ -44,6 +45,7 @@ it('dispatches telegram notification on user and superadmin login', function () 
 
     event(new Login('web', $admin, false));
 
+    Queue::assertPushed(SendTelegramNotificationJob::class, 1);
     Queue::assertPushed(SendTelegramNotificationJob::class, function (SendTelegramNotificationJob $job) use ($admin) {
         return str_contains($job->message, '[Login Superadmin]')
             && str_contains($job->message, $admin->email);
@@ -55,6 +57,7 @@ it('dispatches telegram notification on login lockout', function () {
 
     event(new Lockout($request));
 
+    Queue::assertPushed(SendTelegramNotificationJob::class, 1);
     Queue::assertPushed(SendTelegramNotificationJob::class, function (SendTelegramNotificationJob $job) {
         return str_contains($job->message, '[Peringatan Lockout Login]')
             && str_contains($job->message, 'attacker@example.com');

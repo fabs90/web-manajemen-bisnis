@@ -105,7 +105,11 @@
                 satuanHidden.value = selectedVal;
             }
 
-            labelHargaJual.innerHTML = `Harga Jual per-${displaySatuan} <span class="text-danger">*</span>`;
+            labelHargaJual.textContent = `Harga Jual per-${displaySatuan} `;
+            const requiredMark = document.createElement('span');
+            requiredMark.className = 'text-danger';
+            requiredMark.textContent = '*';
+            labelHargaJual.appendChild(requiredMark);
             textSatuanHelp.textContent = displaySatuan;
         }
 
@@ -117,7 +121,7 @@
             Swal.fire({
                 icon: 'success',
                 title: 'Sukses!',
-                text: '{{ session('success') }}',
+                text: @js(session('success')),
                 showConfirmButton: false,
                 timer: 2500,
                 toast: true,
@@ -134,7 +138,7 @@
             Swal.fire({
                 icon: 'error',
                 title: 'Oops!',
-                text: '{{ session('error') }}',
+                text: @js(session('error')),
                 showConfirmButton: false,
                 timer: 3000,
                 toast: true,

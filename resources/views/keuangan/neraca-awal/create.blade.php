@@ -349,8 +349,8 @@
             });
 
             // Inisialisasi Tabel & Perhitungan Persediaan Barang / Tangkapan
-            const barangData = @json($barang);
-            const isNelayan = @json(auth()->user()?->role === 'nelayan');
+            const barangData = @js($barang);
+            const isNelayan = @js(auth()->user()?->role === 'nelayan');
             const unitLabel = isNelayan ? 'kg' : 'unit';
             const table = document.getElementById("tabel-persediaan");
             const tbody = table.querySelector("tbody");
@@ -358,7 +358,7 @@
 
             function updatePersediaanTable() {
                 const selectedIds = $('#barang_select').val() || [];
-                tbody.innerHTML = ''; // reset tabel
+                tbody.replaceChildren(); // reset tabel
 
                 let grandTotal = 0;
 
@@ -373,12 +373,20 @@
 
                     const itemUnit = b.satuan || unitLabel;
                     const row = document.createElement('tr');
-                    row.innerHTML = `
-                        <td>${b.nama ?? '-'}</td>
-                        <td>Rp ${harga.toLocaleString('id-ID')}</td>
-                        <td>${saldo.toLocaleString('id-ID')} ${itemUnit}</td>
-                        <td>Rp ${total.toLocaleString('id-ID')}</td>
-                    `;
+
+                    const tdNama = document.createElement('td');
+                    tdNama.textContent = b.nama ?? '-';
+
+                    const tdHarga = document.createElement('td');
+                    tdHarga.textContent = `Rp ${harga.toLocaleString('id-ID')}`;
+
+                    const tdSaldo = document.createElement('td');
+                    tdSaldo.textContent = `${saldo.toLocaleString('id-ID')} ${itemUnit}`;
+
+                    const tdTotal = document.createElement('td');
+                    tdTotal.textContent = `Rp ${total.toLocaleString('id-ID')}`;
+
+                    row.append(tdNama, tdHarga, tdSaldo, tdTotal);
                     tbody.appendChild(row);
                 });
 

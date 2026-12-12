@@ -506,18 +506,37 @@
         @endphp
 
         @if ($barangKurang->count() > 0)
-            let barangKurangList = `
-              <ul style="text-align:left;">
-                  @foreach ($barangKurang as $barang)
-                      <li><b>{{ $barang->nama }}</b> — Stok: {{ $barang->kartuGudang->first()->saldo_perkemasan ?? 0 }}, Min: {{ $barang->jumlah_min }}</li>
-                  @endforeach
-              </ul>
-          `;
+            @php
+                $barangKurangData = $barangKurang->map(fn ($barang) => [
+                    'nama' => (string) $barang->nama,
+                    'saldo' => $barang->kartuGudang->first()->saldo_perkemasan ?? 0,
+                    'min' => $barang->jumlah_min,
+                ])->values();
+            @endphp
+            const barangKurangItems = @js($barangKurangData);
+            const barangKurangContainer = document.createElement('div');
+            const intro = document.createElement('p');
+            intro.textContent = 'Beberapa barang memiliki stok perkemasan di bawah batas minimum:';
+            barangKurangContainer.appendChild(intro);
+
+            const listEl = document.createElement('ul');
+            listEl.style.textAlign = 'left';
+
+            barangKurangItems.forEach(item => {
+                const li = document.createElement('li');
+                const b = document.createElement('b');
+                b.textContent = item.nama;
+                li.appendChild(b);
+                li.appendChild(document.createTextNode(` — Stok: ${item.saldo}, Min: ${item.min}`));
+                listEl.appendChild(li);
+            });
+
+            barangKurangContainer.appendChild(listEl);
 
             Swal.fire({
                 icon: 'warning',
                 title: '⚠️ Stok Barang di Bawah Minimum!',
-                html: `Beberapa barang memiliki stok perkemasan di bawah batas minimum:<br><br>${barangKurangList}`,
+                html: barangKurangContainer,
                 confirmButtonText: 'Oke, Saya Cek',
                 confirmButtonColor: '#d33'
             });

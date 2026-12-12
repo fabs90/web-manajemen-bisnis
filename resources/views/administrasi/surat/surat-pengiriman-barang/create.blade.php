@@ -321,8 +321,14 @@
                 document.getElementById('alamat').textContent = '-';
                 document.getElementById('nomor_pesanan').textContent = '-';
                 document.getElementById('tanggal_pengiriman').value = '';
-                document.getElementById('tabel-barang').innerHTML =
-                    `<tr><td colspan="6" class="text-center text-muted fst-italic">Pilih SPP terlebih dahulu...</td></tr>`;
+                const tabelBarang = document.getElementById('tabel-barang');
+                const emptyRow = document.createElement('tr');
+                const emptyCell = document.createElement('td');
+                emptyCell.colSpan = 6;
+                emptyCell.className = 'text-center text-muted fst-italic';
+                emptyCell.textContent = 'Pilih SPP terlebih dahulu...';
+                emptyRow.appendChild(emptyCell);
+                tabelBarang.replaceChildren(emptyRow);
                 return;
             }
 
@@ -332,38 +338,62 @@
             document.getElementById('tanggal_pengiriman').value = opt.dataset.tanggal ?? '';
 
             const details = JSON.parse(opt.dataset.details || '[]');
-            let rows = '';
+            const tabelBarang = document.getElementById('tabel-barang');
+            const fragment = document.createDocumentFragment();
 
             details.forEach((item, i) => {
-                rows += `
-                <tr>
-                    <td class="text-center">${i + 1}</td>
-                    <td>
-                        ${item.nama_barang}
-                        <input type="hidden" name="items[${i}][spp_detail_id]" value="${item.id}">
-                    </td>
-                    <td class="text-center">${item.kuantitas} ${item.satuan}</td>
-                    <td class="text-center">
-                        <input type="number"
-                            class="form-control form-control-sm text-center jumlah-dikirim"
-                            name="items[${i}][jumlah_dikirim]"
-                            min="0"
-                            value="${item.kuantitas}">
-                    </td>
-                    <td class="text-center">
-                        <input type="checkbox"
-                            class="form-check-input checkbox-sesuai"
-                            checked
-                            data-index="${i}"
-                            data-kuantitas="${item.kuantitas}">
-                    </td>
-                    <td>
-                        <input type="text" class="form-control form-control-sm" name="items[${i}][keterangan]" placeholder="Opsional">
-                    </td>
-                </tr>`;
+                const tr = document.createElement('tr');
+
+                const tdNo = document.createElement('td');
+                tdNo.className = 'text-center';
+                tdNo.textContent = String(i + 1);
+
+                const tdNama = document.createElement('td');
+                const spanNama = document.createElement('span');
+                spanNama.textContent = item.nama_barang ?? '';
+                const hiddenId = document.createElement('input');
+                hiddenId.type = 'hidden';
+                hiddenId.name = `items[${i}][spp_detail_id]`;
+                hiddenId.value = String(item.id ?? '');
+                tdNama.append(spanNama, hiddenId);
+
+                const tdQty = document.createElement('td');
+                tdQty.className = 'text-center';
+                tdQty.textContent = `${item.kuantitas ?? 0} ${item.satuan ?? ''}`.trim();
+
+                const tdDikirim = document.createElement('td');
+                tdDikirim.className = 'text-center';
+                const inputDikirim = document.createElement('input');
+                inputDikirim.type = 'number';
+                inputDikirim.className = 'form-control form-control-sm text-center jumlah-dikirim';
+                inputDikirim.name = `items[${i}][jumlah_dikirim]`;
+                inputDikirim.min = '0';
+                inputDikirim.value = String(item.kuantitas ?? 0);
+                tdDikirim.appendChild(inputDikirim);
+
+                const tdSesuai = document.createElement('td');
+                tdSesuai.className = 'text-center';
+                const inputSesuai = document.createElement('input');
+                inputSesuai.type = 'checkbox';
+                inputSesuai.className = 'form-check-input checkbox-sesuai';
+                inputSesuai.checked = true;
+                inputSesuai.dataset.index = String(i);
+                inputSesuai.dataset.kuantitas = String(item.kuantitas ?? 0);
+                tdSesuai.appendChild(inputSesuai);
+
+                const tdKet = document.createElement('td');
+                const inputKet = document.createElement('input');
+                inputKet.type = 'text';
+                inputKet.className = 'form-control form-control-sm';
+                inputKet.name = `items[${i}][keterangan]`;
+                inputKet.placeholder = 'Opsional';
+                tdKet.appendChild(inputKet);
+
+                tr.append(tdNo, tdNama, tdQty, tdDikirim, tdSesuai, tdKet);
+                fragment.appendChild(tr);
             });
 
-            document.getElementById('tabel-barang').innerHTML = rows;
+            tabelBarang.replaceChildren(fragment);
 
             document.querySelectorAll('.checkbox-sesuai').forEach(chk => {
                 chk.addEventListener('change', function() {

@@ -16,18 +16,6 @@ use Throwable;
 
 class TelegramService
 {
-    public function handleWebhook(): void
-    {
-        try {
-            Telegram::commandsHandler(true);
-        } catch (Throwable $e) {
-            Log::error('Gagal memproses webhook Telegram.', [
-                'message' => $e->getMessage(),
-                'exception' => $e::class,
-            ]);
-        }
-    }
-
     public function notifyAdmin(string $message, ?string $chatId = null): void
     {
         $targetChatId = $chatId ?: (string) config('telegram.admin_chat_id', '');
@@ -128,53 +116,6 @@ class TelegramService
             ]);
 
             return false;
-        }
-    }
-
-    public function setWebhook(?string $url = null): bool
-    {
-        $webhookUrl = $url ?: (string) config('telegram.bots.mybot.webhook_url', '');
-        $secretToken = (string) config('telegram.bots.mybot.webhook_secret', '');
-
-        if ($webhookUrl === '') {
-            Log::error('Gagal mengatur webhook Telegram: URL webhook kosong.');
-
-            return false;
-        }
-
-        $params = ['url' => $webhookUrl];
-
-        if ($secretToken !== '') {
-            $params['secret_token'] = $secretToken;
-        }
-
-        try {
-            return (bool) Telegram::setWebhook($params);
-        } catch (Throwable $e) {
-            Log::error('Gagal mendaftarkan webhook Telegram.', [
-                'url' => $webhookUrl,
-                'message' => $e->getMessage(),
-                'exception' => $e::class,
-            ]);
-
-            return false;
-        }
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function getWebhookInfo(): array
-    {
-        try {
-            return Telegram::getWebhookInfo()->toArray();
-        } catch (Throwable $e) {
-            Log::error('Gagal mengambil informasi webhook Telegram.', [
-                'message' => $e->getMessage(),
-                'exception' => $e::class,
-            ]);
-
-            return [];
         }
     }
 }

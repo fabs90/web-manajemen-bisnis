@@ -241,40 +241,108 @@
 
             let barangIndex = 0;
 
-            const barangTemplate = `
-        <div class="barang-row row mb-2 align-items-end" data-index="{index}">
-            <div class="col-md-4">
-                <label class="form-label">Barang<span class="text-danger">*</span></label>
-                <select name="barang_terjual[{index}]" class="form-control barang-select" required>
-                    <option value="" disabled selected>-- Pilih Barang --</option>
-                    @foreach ($barang as $item)
-                                        <option value="{{ $item->id }}" data-harga="{{ $item->harga_jual_per_unit }}">
-                                            {{ $item->nama }}
-                                            - Rp {{ number_format($item->harga_jual_per_unit, 0, ',', '.') }}
-                                            - Saldo: {{ $item->getSaldoAkhir() }}
-                                        </option>
-                                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">Jumlah<span class="text-danger">*</span></label>
-                <input type="number" name="jumlah_barang_dijual[{index}]" class="form-control jumlah-input" min="1" required>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">Potongan</label>
-                <input type="number" name="potongan_pembelian[{index}]" class="form-control potongan-input" min="0">
-            </div>
-            <div class="col-md-2">
-                <label class="form-label">Subtotal</label>
-                <input type="number" class="form-control subtotal-input" readonly>
-            </div>
-            <div class="col-md-1">
-                <button type="button" class="btn btn-danger btn-sm hapus-barang">
-                    <i class="bi bi-trash"></i>
-                </button>
-            </div>
-        </div>
-    `;
+            @php
+                $barangItems = $barang->map(fn ($item) => [
+                    'id' => $item->id,
+                    'nama' => (string) $item->nama,
+                    'harga_jual_per_unit' => (float) $item->harga_jual_per_unit,
+                    'harga_formatted' => number_format($item->harga_jual_per_unit, 0, ',', '.'),
+                    'saldo_akhir' => $item->getSaldoAkhir(),
+                ])->values();
+            @endphp
+            const barangItems = @js($barangItems);
+
+            function createBarangRow(index) {
+                const row = document.createElement('div');
+                row.className = 'barang-row row mb-2 align-items-end';
+                row.dataset.index = String(index);
+
+                const colBarang = document.createElement('div');
+                colBarang.className = 'col-md-4';
+
+                const labelBarang = document.createElement('label');
+                labelBarang.className = 'form-label';
+                labelBarang.textContent = 'Barang';
+                const reqBarang = document.createElement('span');
+                reqBarang.className = 'text-danger';
+                reqBarang.textContent = '*';
+                labelBarang.appendChild(reqBarang);
+
+                const select = document.createElement('select');
+                select.name = `barang_terjual[${index}]`;
+                select.className = 'form-control barang-select';
+                select.required = true;
+
+                const defaultOption = document.createElement('option');
+                defaultOption.value = '';
+                defaultOption.disabled = true;
+                defaultOption.selected = true;
+                defaultOption.textContent = '-- Pilih Barang --';
+                select.appendChild(defaultOption);
+
+                barangItems.forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = String(item.id);
+                    option.dataset.harga = String(item.harga_jual_per_unit);
+                    option.textContent = `${item.nama} - Rp ${item.harga_formatted} - Saldo: ${item.saldo_akhir}`;
+                    select.appendChild(option);
+                });
+
+                colBarang.append(labelBarang, select);
+
+                const colJumlah = document.createElement('div');
+                colJumlah.className = 'col-md-2';
+                const labelJumlah = document.createElement('label');
+                labelJumlah.className = 'form-label';
+                labelJumlah.textContent = 'Jumlah';
+                const reqJumlah = document.createElement('span');
+                reqJumlah.className = 'text-danger';
+                reqJumlah.textContent = '*';
+                labelJumlah.appendChild(reqJumlah);
+                const inputJumlah = document.createElement('input');
+                inputJumlah.type = 'number';
+                inputJumlah.name = `jumlah_barang_dijual[${index}]`;
+                inputJumlah.className = 'form-control jumlah-input';
+                inputJumlah.min = '1';
+                inputJumlah.required = true;
+                colJumlah.append(labelJumlah, inputJumlah);
+
+                const colPotongan = document.createElement('div');
+                colPotongan.className = 'col-md-3';
+                const labelPotongan = document.createElement('label');
+                labelPotongan.className = 'form-label';
+                labelPotongan.textContent = 'Potongan';
+                const inputPotongan = document.createElement('input');
+                inputPotongan.type = 'number';
+                inputPotongan.name = `potongan_pembelian[${index}]`;
+                inputPotongan.className = 'form-control potongan-input';
+                inputPotongan.min = '0';
+                colPotongan.append(labelPotongan, inputPotongan);
+
+                const colSubtotal = document.createElement('div');
+                colSubtotal.className = 'col-md-2';
+                const labelSubtotal = document.createElement('label');
+                labelSubtotal.className = 'form-label';
+                labelSubtotal.textContent = 'Subtotal';
+                const inputSubtotal = document.createElement('input');
+                inputSubtotal.type = 'number';
+                inputSubtotal.className = 'form-control subtotal-input';
+                inputSubtotal.readOnly = true;
+                colSubtotal.append(labelSubtotal, inputSubtotal);
+
+                const colHapus = document.createElement('div');
+                colHapus.className = 'col-md-1';
+                const hapusBtn = document.createElement('button');
+                hapusBtn.type = 'button';
+                hapusBtn.className = 'btn btn-danger btn-sm hapus-barang';
+                const trashIcon = document.createElement('i');
+                trashIcon.className = 'bi bi-trash';
+                hapusBtn.appendChild(trashIcon);
+                colHapus.appendChild(hapusBtn);
+
+                row.append(colBarang, colJumlah, colPotongan, colSubtotal, colHapus);
+                return row;
+            }
 
             function updateForm() {
                 const jenis = jenisSelect.value;
@@ -382,7 +450,7 @@
             function toggleBarangSection() {
                 if (barangCheck.checked) {
                     barangSection.classList.add('d-none');
-                    barangList.innerHTML = '';
+                    barangList.replaceChildren();
                     let anInstance = AutoNumeric.getAutoNumericElement(jumlahPenjualan);
                     if (anInstance) {
                         anInstance.set(0);
@@ -403,9 +471,8 @@
             }
 
             function tambahBarang() {
-                const rowHtml = barangTemplate.replace(/{index}/g, barangIndex);
-                barangList.insertAdjacentHTML('beforeend', rowHtml);
-                const newRow = barangList.lastElementChild;
+                const newRow = createBarangRow(barangIndex);
+                barangList.appendChild(newRow);
                 attachRowEvents(newRow);
                 barangIndex++;
             }

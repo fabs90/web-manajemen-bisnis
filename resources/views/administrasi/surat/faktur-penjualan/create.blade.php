@@ -153,8 +153,14 @@
                 document.getElementById('kepada').textContent = '-';
                 document.getElementById('alamat').textContent = '-';
                 document.getElementById('nomor_spb').textContent = '-';
-                document.getElementById('tabel-faktur').innerHTML =
-                    `<tr><td colspan="6" class="text-center text-muted">Pilih SPB terlebih dahulu...</td></tr>`;
+                const tabelFaktur = document.getElementById('tabel-faktur');
+                const emptyRow = document.createElement('tr');
+                const emptyCell = document.createElement('td');
+                emptyCell.colSpan = 6;
+                emptyCell.className = 'text-center text-muted';
+                emptyCell.textContent = 'Pilih SPB terlebih dahulu...';
+                emptyRow.appendChild(emptyCell);
+                tabelFaktur.replaceChildren(emptyRow);
                 return;
             }
 
@@ -163,7 +169,8 @@
             document.getElementById('nomor_spb').textContent = opt.dataset.nomor;
 
             const details = JSON.parse(opt.dataset.details || '[]');
-            let rows = '';
+            const tabelFaktur = document.getElementById('tabel-faktur');
+            const fragment = document.createDocumentFragment();
             let grandTotal = 0;
 
             details.forEach((item, i) => {
@@ -171,25 +178,52 @@
                 const total = itemDetails.harga * item.jumlah_dikirim;
                 grandTotal += total;
 
-                rows += `
-            <tr>
-                <td class="text-center">${i+1}</td>
-                <td>${itemDetails.nama_barang}</td>
-                <td class="text-center">${itemDetails.kuantitas}</td>
-                <td class="text-center">${item.jumlah_dikirim}</td>
-                <td class="text-end">Rp ${itemDetails.harga.toLocaleString()}</td>
-                <td class="text-end">Rp ${total.toLocaleString()}</td>
+                const tr = document.createElement('tr');
 
-                <input type="hidden" name="items[${i}][spb_detail_id]" value="${item.id}">
-                <input type="hidden" name="items[${i}][harga]" value="${itemDetails.harga}">
-                <input type="hidden" name="items[${i}][jumlah_dipesan]" value="${itemDetails.kuantitas}">
-                <input type="hidden" name="items[${i}][jumlah_dikirim]" value="${item.jumlah_dikirim}">
-                <input type="hidden" name="items[${i}][total]" value="${total}">
-            </tr>
-        `;
+                const tdNo = document.createElement('td');
+                tdNo.className = 'text-center';
+                tdNo.textContent = String(i + 1);
+
+                const tdNama = document.createElement('td');
+                tdNama.textContent = itemDetails.nama_barang ?? '';
+
+                const tdQty = document.createElement('td');
+                tdQty.className = 'text-center';
+                tdQty.textContent = String(itemDetails.kuantitas ?? 0);
+
+                const tdDikirim = document.createElement('td');
+                tdDikirim.className = 'text-center';
+                tdDikirim.textContent = String(item.jumlah_dikirim ?? 0);
+
+                const tdHarga = document.createElement('td');
+                tdHarga.className = 'text-end';
+                tdHarga.textContent = `Rp ${Number(itemDetails.harga || 0).toLocaleString()}`;
+
+                const tdTotal = document.createElement('td');
+                tdTotal.className = 'text-end';
+                tdTotal.textContent = `Rp ${total.toLocaleString()}`;
+
+                const hiddenFields = [
+                    [`items[${i}][spb_detail_id]`, item.id],
+                    [`items[${i}][harga]`, itemDetails.harga],
+                    [`items[${i}][jumlah_dipesan]`, itemDetails.kuantitas],
+                    [`items[${i}][jumlah_dikirim]`, item.jumlah_dikirim],
+                    [`items[${i}][total]`, total],
+                ];
+
+                hiddenFields.forEach(([name, value]) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = name;
+                    input.value = String(value ?? '');
+                    tdTotal.appendChild(input);
+                });
+
+                tr.append(tdNo, tdNama, tdQty, tdDikirim, tdHarga, tdTotal);
+                fragment.appendChild(tr);
             });
 
-            document.getElementById('tabel-faktur').innerHTML = rows;
+            tabelFaktur.replaceChildren(fragment);
             document.getElementById('grand_total').textContent = grandTotal.toLocaleString();
         });
     </script>

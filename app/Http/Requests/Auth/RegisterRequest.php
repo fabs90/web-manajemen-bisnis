@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Models\User;
 use App\Rules\Turnstile;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,7 +32,6 @@ class RegisterRequest extends FormRequest
                 'lowercase',
                 'email',
                 'max:255',
-                'unique:'.User::class,
             ],
             'password' => ['required', 'confirmed', Password::defaults()],
             'role' => ['required', 'in:ukm,nelayan,koperasi'],
@@ -53,7 +51,6 @@ class RegisterRequest extends FormRequest
             'name.max' => 'Nama UMKM/perusahaan maksimal 255 karakter.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
-            'email.unique' => 'Alamat email ini sudah terdaftar. Silakan gunakan email lain atau masuk ke akun Anda.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             'role.required' => 'Silakan pilih jenis akun.',
